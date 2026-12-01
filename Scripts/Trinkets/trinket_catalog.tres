@@ -1,0 +1,106 @@
+[gd_resource type="Resource" script_class="TrinketCatalog" format=3 uid="uid://cwss3xwc2jvv8"]
+
+[ext_resource type="Script" uid="uid://b5171lkehntjx" path="res://Scripts/Trinkets/trinket_catalog.gd" id="1_cat"]
+[ext_resource type="Script" uid="uid://c65mmxnet4mm8" path="res://Scripts/Trinkets/trinket_data.gd" id="2_data"]
+[ext_resource type="Script" uid="uid://bmvda7kbpprh3" path="res://Scripts/Trinkets/bonus_ammo.gd" id="3_ammo"]
+[ext_resource type="Script" uid="uid://m3cnq84eepcq" path="res://Scripts/Trinkets/bonus_coins.gd" id="4_coins"]
+[ext_resource type="Script" uid="uid://gigo6bmbln4q" path="res://Scripts/Trinkets/damage_boost.gd" id="5_boost"]
+[ext_resource type="Script" uid="uid://cyndkqb418m84" path="res://Scripts/Trinkets/BulletTrinkets/explosive_rounds.gd" id="6_expl"]
+[ext_resource type="Script" uid="uid://cb2rt1rlfxnfs" path="res://Scripts/Trinkets/BulletTrinkets/oil_rounds.gd" id="7_oil"]
+[ext_resource type="Script" uid="uid://cfty3onx5y5on" path="res://Scripts/Trinkets/BulletTrinkets/tesla_rounds.gd" id="8_tesla"]
+[ext_resource type="Script" uid="uid://dv5oawqgx0caq" path="res://Scripts/Trinkets/BulletTrinkets/glue_rounds.gd" id="9_glue"]
+[ext_resource type="Script" uid="uid://gcwg227h5wyc" path="res://Scripts/Trinkets/BulletTrinkets/black_hole_rounds.gd" id="10_hole"]
+[ext_resource type="Script" uid="uid://bcxikj7qh73gw" path="res://Scripts/Trinkets/BulletTrinkets/slayer_rounds.gd" id="11_slay"]
+[ext_resource type="Script" uid="uid://deom8jofxxcbo" path="res://Scripts/Trinkets/BulletTrinkets/serrated_rounds.gd" id="12_serr"]
+
+[sub_resource type="Resource" id="Resource_pouch"]
+script = ExtResource("3_ammo")
+display_name = "Ammo Pouch"
+price = 6
+shop_weight = 0.0
+
+[sub_resource type="Resource" id="Resource_crate"]
+script = ExtResource("3_ammo")
+bullets = 10
+display_name = "Ammo Crate"
+max_charges = 4
+price = 9
+shop_weight = 0.0
+
+[sub_resource type="Resource" id="Resource_lucky"]
+script = ExtResource("4_coins")
+display_name = "Lucky Coin"
+price = 5
+shop_weight = 0.0
+
+[sub_resource type="Resource" id="Resource_tooth"]
+script = ExtResource("4_coins")
+coins = 4
+display_name = "Gold Tooth"
+max_charges = 3
+shop_weight = 0.0
+
+[sub_resource type="Resource" id="Resource_heavy"]
+script = ExtResource("5_boost")
+display_name = "Heavy Rounds"
+max_charges = 4
+shop_weight = 0.0
+
+[sub_resource type="Resource" id="Resource_over"]
+script = ExtResource("5_boost")
+multiplier = 3.0
+boost_shots = 6
+display_name = "Overcharge"
+max_charges = 3
+price = 10
+shop_weight = 0.0
+
+[sub_resource type="Resource" id="Resource_expl"]
+script = ExtResource("6_expl")
+bullet_counts = PackedInt32Array(5, 10, 15)
+display_name = "Explosive Rounds"
+max_charges = 3
+shop_weight = 8.0
+
+[sub_resource type="Resource" id="Resource_oil"]
+script = ExtResource("7_oil")
+bullet_counts = PackedInt32Array(10, 20, 30)
+display_name = "Oil Rounds"
+max_charges = 3
+
+[sub_resource type="Resource" id="Resource_tesla"]
+script = ExtResource("8_tesla")
+bullet_counts = PackedInt32Array(5, 10, 15)
+display_name = "Tesla Rounds"
+max_charges = 3
+shop_weight = 7.0
+
+[sub_resource type="Resource" id="Resource_glue"]
+script = ExtResource("9_glue")
+bullet_counts = PackedInt32Array(3, 5, 10)
+display_name = "Glue Rounds"
+max_charges = 3
+
+[sub_resource type="Resource" id="Resource_hole"]
+script = ExtResource("10_hole")
+bullet_counts = PackedInt32Array(1, 2, 3)
+display_name = "Black Hole Rounds"
+shop_weight = 4.0
+
+[sub_resource type="Resource" id="Resource_slay"]
+script = ExtResource("11_slay")
+bullet_counts = PackedInt32Array(1, 2, 3)
+display_name = "Slayer Rounds"
+max_charges = 3
+price = 10
+shop_weight = 2.0
+
+[sub_resource type="Resource" id="Resource_serr"]
+script = ExtResource("12_serr")
+bullet_counts = PackedInt32Array(5, 10, 15)
+display_name = "Serrated Rounds"
+max_charges = 3
+
+[resource]
+script = ExtResource("1_cat")
+trinkets = Array[ExtResource("2_data")]([SubResource("Resource_pouch"), SubResource("Resource_crate"), SubResource("Resource_lucky"), SubResource("Resource_tooth"), SubResource("Resource_heavy"), SubResource("Resource_over"), SubResource("Resource_expl"), SubResource("Resource_oil"), SubResource("Resource_tesla"), SubResource("Resource_glue"), SubResource("Resource_hole"), SubResource("Resource_slay"), SubResource("Resource_serr")])

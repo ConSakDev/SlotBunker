@@ -1,50 +1,136 @@
 class_name TrinketPool
 extends RefCounted
-## The built-in list of trinkets the vending machine sells until you give it your
-## own (drag TrinketData files into the machine's Trinkets list). They are made in
-## code, so there is nothing to set up.
+## Where the game gets its trinkets from.
 ##
-## PLACEHOLDER numbers for testing, not balanced: see design/balance-math.md.
+## The real source is the TrinketCatalog file at CATALOG_PATHS: one file holding every
+## trinket, edited in the Inspector. If that file doesn't exist, the built-in
+## placeholder trinkets below are used, so the game always has something to sell.
+## (Trinkets you drag into the VendingMachine's or the loadout's own lists still
+## take priority over this.)
+##
+## PLACEHOLDER numbers, not balanced: see design/balance-math.md.
+
+## Where the catalog file lives. The first path that exists is used, so the file can sit
+## in either folder.
+const CATALOG_PATHS: Array[String] = [
+	"res://Trinkets/trinket_catalog.tres",
+	"res://Scripts/Trinkets/trinket_catalog.tres",
+]
+
+static var _catalog: TrinketCatalog
+static var _catalog_checked: bool = false
 
 
+## The catalog, or null if there is no catalog file.
+static func catalog() -> TrinketCatalog:
+	if not _catalog_checked:
+		_catalog_checked = true
+		for path in CATALOG_PATHS:
+			if not ResourceLoader.exists(path):
+				continue
+			_catalog = load(path) as TrinketCatalog
+			if _catalog != null:
+				print("TrinketPool: using the catalog at %s (%d trinkets)." % [path, _catalog.trinkets.size()])
+				break
+			push_warning("TrinketPool: %s exists but isn't a TrinketCatalog." % path)
+		if _catalog == null:
+			print("TrinketPool: no usable catalog file, using the built-in trinkets.")
+	return _catalog
+
+
+## What the vending machine sells: the catalog's trinkets with a Shop Weight above 0
+## (or the built-in six if there is no catalog).
 static func defaults() -> Array[TrinketData]:
+	var cat := catalog()
+	if cat != null:
+		var from_catalog := cat.shop_trinkets()
+		if not from_catalog.is_empty():
+			return from_catalog
+	return _built_in_shop()
+
+
+## The three trinkets the debug key Y cycles through first (a BonusAmmo, a BonusCoins
+## and a DamageBoost): the first of each kind in the catalog, else the built-in ones.
+static func test_basics() -> Array[TrinketData]:
+	var built_in := _built_in_shop()
+	var basics: Array[TrinketData] = []
+	basics.append(_catalog_first(BonusAmmo, built_in[0]))
+	basics.append(_catalog_first(BonusCoins, built_in[2]))
+	basics.append(_catalog_first(DamageBoost, built_in[4]))
+	return basics
+
+
+## The seven rounds trinkets, in the order of the debug keys 1 to 7: the ones in the
+## catalog, else new ones with the defaults of their script. They are not sold at the
+## vending machine until their Shop Weight is above 0.
+static func special_rounds() -> Array[RoundsTrinket]:
+	var rounds: Array[RoundsTrinket] = []
+	rounds.append(_round(ExplosiveRounds))
+	rounds.append(_round(OilRounds))
+	rounds.append(_round(TeslaRounds))
+	rounds.append(_round(GlueRounds))
+	rounds.append(_round(BlackHoleRounds))
+	rounds.append(_round(SlayerRounds))
+	rounds.append(_round(SerratedRounds))
+	return rounds
+
+
+# --- Built-in placeholders ---------------------------------------------------------
+
+static func _built_in_shop() -> Array[TrinketData]:
 	var pool: Array[TrinketData] = []
-	#                          name            effect                           amount charges shots price weight
-	pool.append(TrinketData.create("Ammo Pouch",   TrinketData.Effect.BONUS_AMMO,    6.0, 5, 10, 6,  12.0))
-	pool.append(TrinketData.create("Ammo Crate",   TrinketData.Effect.BONUS_AMMO,   10.0, 4, 10, 9,   8.0))
-	pool.append(TrinketData.create("Lucky Coin",   TrinketData.Effect.BONUS_COINS,   2.0, 5, 10, 5,  12.0))
-	pool.append(TrinketData.create("Gold Tooth",   TrinketData.Effect.BONUS_COINS,   4.0, 3, 10, 8,   8.0))
-	pool.append(TrinketData.create("Heavy Rounds", TrinketData.Effect.DAMAGE_BOOST,  2.0, 4, 10, 8,  10.0))
-	pool.append(TrinketData.create("Overcharge",   TrinketData.Effect.DAMAGE_BOOST,  3.0, 3,  6, 10,  6.0))
+	pool.append(_ammo("Ammo Pouch", 6, 5, 6, 12.0))
+	pool.append(_ammo("Ammo Crate", 10, 4, 9, 8.0))
+	pool.append(_coins("Lucky Coin", 2, 5, 5, 12.0))
+	pool.append(_coins("Gold Tooth", 4, 3, 8, 8.0))
+	pool.append(_boost("Heavy Rounds", 2.0, 10, 4, 8, 10.0))
+	pool.append(_boost("Overcharge", 3.0, 6, 3, 10, 6.0))
 	return pool
 
 
-## The seven rounds trinkets, in the order of the debug keys 1 to 7. NOT in the shop
-## (shop weight 0): charges and prices are not decided yet, so the charges here
-## (3 each) are only a placeholder to make them testable.
-## The numbers of each effect (radius, slow, ricochet loss...) are Inspector fields
-## of TrinketData: to tune them, make a TrinketData file per trinket and drag it
-## into the TrinketLoadout's Test Trinkets list (it is used instead of these).
-static func special_rounds() -> Array[TrinketData]:
-	var rounds: Array[TrinketData] = []
-	rounds.append(TrinketData.create_round("Explosive Rounds",
-			TrinketData.Effect.EXPLOSIVE, PackedInt32Array([5, 10, 15])))
-	rounds.append(TrinketData.create_round("Oil Rounds",
-			TrinketData.Effect.OIL, PackedInt32Array([10, 20, 30])))
-	rounds.append(TrinketData.create_round("Tesla Rounds",
-			TrinketData.Effect.TESLA, PackedInt32Array([5, 10, 15])))
-	rounds.append(TrinketData.create_round("Glue Rounds",
-			TrinketData.Effect.GLUE, PackedInt32Array([3, 5, 10])))
-	rounds.append(TrinketData.create_round("Black Hole Rounds",
-			TrinketData.Effect.BLACK_HOLE, PackedInt32Array([1, 2, 3])))
+static func _catalog_first(kind: GDScript, fallback: TrinketData) -> TrinketData:
+	var cat := catalog()
+	if cat != null:
+		var found := cat.first_of(kind)
+		if found != null:
+			return found
+	return fallback
 
-	var slayer := TrinketData.create_round("Slayer Rounds",
-			TrinketData.Effect.SLAYER, PackedInt32Array([1, 2, 3]))
-	slayer.blood_multiplier = 10.0  # a weakspot kill gives ten times the blood
-	rounds.append(slayer)
 
-	var serrated := TrinketData.create_round("Serrated Rounds",
-			TrinketData.Effect.SERRATED, PackedInt32Array([5, 10, 15]))
-	serrated.blood_multiplier = 2.0  # every kill gives twice the blood
-	rounds.append(serrated)
-	return rounds
+static func _round(kind: GDScript) -> RoundsTrinket:
+	var cat := catalog()
+	if cat != null:
+		var found := cat.first_of(kind) as RoundsTrinket
+		if found != null:
+			return found
+	return kind.new() as RoundsTrinket
+
+
+static func _shop(data: TrinketData, trinket_name: String, charges: int, price: int, weight: float) -> void:
+	data.display_name = trinket_name
+	data.max_charges = charges
+	data.price = price
+	data.shop_weight = weight
+
+
+static func _ammo(trinket_name: String, bullets: int, charges: int, price: int, weight: float) -> BonusAmmo:
+	var data := BonusAmmo.new()
+	data.bullets = bullets
+	_shop(data, trinket_name, charges, price, weight)
+	return data
+
+
+static func _coins(trinket_name: String, coins: int, charges: int, price: int, weight: float) -> BonusCoins:
+	var data := BonusCoins.new()
+	data.coins = coins
+	_shop(data, trinket_name, charges, price, weight)
+	return data
+
+
+static func _boost(trinket_name: String, multiplier: float, shots: int, charges: int,
+		price: int, weight: float) -> DamageBoost:
+	var data := DamageBoost.new()
+	data.multiplier = multiplier
+	data.boost_shots = shots
+	_shop(data, trinket_name, charges, price, weight)
+	return data

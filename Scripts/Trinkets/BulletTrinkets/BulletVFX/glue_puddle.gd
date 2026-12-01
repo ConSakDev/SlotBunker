@@ -3,7 +3,7 @@ extends Node3D
 ## A puddle of glue on the hallway floor (made by Glue Rounds). Any enemy standing
 ## in it is slowed. It fades and disappears after its lifetime.
 ##
-## Made in code by ShotEffects: set the three values below, add it to the level,
+## Made in code by GlueRounds: set the three values below, add it to the level,
 ## then place it. Distances are measured along the floor (height is ignored).
 
 ## How much slower enemies walk in it: 0.5 = 50% slower.

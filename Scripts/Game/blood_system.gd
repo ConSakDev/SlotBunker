@@ -7,6 +7,8 @@ extends Node
 ##
 ## How the enemy died decides how much blood it gives, so this is also the first
 ## taste of the style system: a headshot is worth more than a body shot.
+## Rounds trinkets (Serrated, Slayer) can multiply a kill's blood: the bonus
+## travels in the hit dictionary as "blood_mult" (1.0 when there is none).
 ##
 ## Add it as a plain Node in the level and assign the WaveSpawner. If there are
 ## no drains in the level, the blood goes straight into the bar.
@@ -60,12 +62,15 @@ func _ready() -> void:
 
 func _on_enemy_killed(enemy: Enemy, zone: Enemy.Zone, hit: Dictionary) -> void:
 	var amount := head_kill_blood if zone == Enemy.Zone.HEAD else body_kill_blood
-	amount *= float(hit.get("blood_mult", 1.0))  # Serrated / Slayer rounds
+	var bonus := float(hit.get("blood_mult", 1.0))  # Serrated / Slayer rounds
+	amount *= bonus
 	var origin := enemy.global_position
 	var drain := _nearest_drain(origin)
 
 	if debug_prints:
-		print("Blood: %s died (%s shot) -> %.0f blood" % [enemy.name, Enemy.Zone.keys()[zone], amount])
+		print("Blood: %s died (%s shot) -> %.0f blood%s" % [
+				enemy.name, Enemy.Zone.keys()[zone], amount,
+				"  (x%.1f bonus)" % bonus if not is_equal_approx(bonus, 1.0) else ""])
 
 	if drain == null:
 		if debug_prints:

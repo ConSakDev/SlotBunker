@@ -85,7 +85,7 @@ func _on_trinket_burnt(index: int, _trinket: TrinketInstance) -> void:
 
 
 func _on_boost_changed(_multiplier: float, _shots_left: int) -> void:
-	_refresh()  # a Heavy Rounds style trinket shows how many boosted shots are left
+	_refresh()  # boosted shots left and loaded rounds show on the screen
 
 
 # --- Showing things --------------------------------------------------------
@@ -118,8 +118,10 @@ func _refresh() -> void:
 	_set_fill(float(trinket.charges) / float(maxi(trinket.data.max_charges, 1)))
 
 
+## What the trinket says about itself right now (boosted shots left, bullets loaded...),
+## or what it does if it has nothing live to show.
 func _info_text(trinket: TrinketInstance) -> String:
-	var live := trinket.data.live_text(_loadout)  # boosted shots left, bullets loaded...
+	var live := trinket.data.live_text(_loadout)
 	return live if live != "" else trinket.data.effect_text()
 
 

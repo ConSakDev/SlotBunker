@@ -4,12 +4,12 @@ extends Node3D
 ## enemy in the hallway toward its centre. An enemy that reaches the centre
 ## explodes (it dies; an elite only takes a percentage of its max health).
 ##
-## Made in code by ShotEffects: set data, shot and effects, add it to the level,
+## Made in code by BlackHoleRounds: set data, shot and effects, add it to the level,
 ## then place it on the floor where the bullet landed. The numbers (how long it
 ## lasts, how fast it pulls, how close counts as "the centre") come from the
 ## Black Hole trinket's data.
 
-var data: TrinketData
+var data: BlackHoleRounds
 var shot: ShotInfo
 var effects: ShotEffects
 
@@ -30,7 +30,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_age += delta
-	if _age >= data.hole_duration:
+	if _age >= data.duration:
 		_close()
 		return
 
@@ -42,9 +42,9 @@ func _physics_process(delta: float) -> void:
 		var enemy := node as Enemy
 		if enemy == null or enemy.is_dead:
 			continue
-		var distance_left := enemy.pull_toward(global_position, data.hole_pull_speed, delta)
-		if distance_left <= data.hole_kill_radius and effects != null:
-			effects.hole_kill(enemy, data, shot)
+		var distance_left := enemy.pull_toward(global_position, data.pull_speed, delta)
+		if distance_left <= data.kill_radius and effects != null:
+			data.kill_enemy(enemy, shot, effects)
 
 
 func _close() -> void:
