@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://n3yxem0l1nqy" path="res://Scripts/Game/bunker_door.gd" id="1_1rqgg"]
 [ext_resource type="PackedScene" uid="uid://damsixqxwlu4j" path="res://Scenes/player.tscn" id="1_dtjkg"]
 [ext_resource type="Script" uid="uid://csgeeox8gweau" path="res://Scripts/Game/hallway.gd" id="1_mwmob"]
+[ext_resource type="Script" uid="uid://dryi11y0w0egt" path="res://Scripts/Game/blinds.gd" id="1_v608p"]
 [ext_resource type="Script" uid="uid://xp6u2fypwcfj" path="res://Scripts/Player/interactable.gd" id="2_dtjkg"]
 [ext_resource type="PackedScene" uid="uid://b1q8422nrigbv" path="res://Scenes/turret.tscn" id="3_eglq2"]
 [ext_resource type="Script" uid="uid://cdnucrttrko1c" path="res://Scripts/Game/blood_drain.gd" id="3_p51s7"]
@@ -24,6 +25,9 @@
 [ext_resource type="Script" uid="uid://6k7ejgpfvobq" path="res://Scripts/Game/run_flow.gd" id="23_y42of"]
 [ext_resource type="Script" uid="uid://d3lerio2rovv7" path="res://Scripts/Game/start_lever.gd" id="24_0j4h4"]
 [ext_resource type="Script" uid="uid://cm4uaqak20wbc" path="res://Scripts/Shop/vending_machine.gd" id="25_v608p"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_ei6qo"]
+size = Vector3(4, 2, 0.14)
 
 [sub_resource type="BoxMesh" id="BoxMesh_8d3b4"]
 size = Vector3(3, 2.2, 0.15)
@@ -59,6 +63,17 @@ size = Vector3(1, 1.1748047, 1)
 size = Vector3(1, 1.9, 0.6)
 
 [node name="TestLevel" type="Node3D" unique_id=1062242396]
+
+[node name="Blinds" type="Node3D" parent="." unique_id=733175367 node_paths=PackedStringArray("shutter")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.1760335, -3.6876)
+script = ExtResource("1_v608p")
+shutter = NodePath("Shutter")
+metadata/_custom_type_script = "uid://dryi11y0w0egt"
+
+[node name="Shutter" type="Node3D" parent="Blinds" unique_id=1087756021]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Blinds/Shutter" unique_id=444213696]
+mesh = SubResource("BoxMesh_ei6qo")
 
 [node name="Hallway" type="Node3D" parent="." unique_id=1280163323 node_paths=PackedStringArray("door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.054421)

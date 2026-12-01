@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://cw5f3086ns6cm"]
 
-[ext_resource type="Script" uid="uid://51roenlqsnn3" path="res://Scripts/Enemies/enemy.gd" id="1_vxaki"]
+[ext_resource type="Script" uid="uid://cm8ac3e2ga4x5" path="res://Scripts/Enemies/enemy.gd" id="1_vxaki"]
 [ext_resource type="Script" uid="uid://c183w4ienr0sb" path="res://Scripts/Enemies/stumble_movement.gd" id="2_sgdiv"]
 [ext_resource type="Script" uid="uid://cvllltmo188ih" path="res://Scripts/Enemies/hitbox.gd" id="3_u702s"]
 
@@ -37,6 +37,7 @@ transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 0, 0, 0)
 script = ExtResource("1_vxaki")
 max_health = 100.0
 move_speed = 2.0
+is_elite = true
 movement = SubResource("Resource_8d3b4")
 
 [node name="Body" type="AnimatableBody3D" parent="." unique_id=1011486228]

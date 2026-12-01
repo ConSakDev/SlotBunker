@@ -9,14 +9,24 @@ extends Node
 ##     triggers its trinket ONCE and the trinket loses 1 charge.
 ##   - A trinket with 0 charges left burns and the slot is empty again. Its last
 ##     charge still does its effect.
+##   - How many icons of the colour landed (1, 2 or 3) picks the strength of a
+##     "rounds" trinket: how many bullets it loads (TrinketData.bullet_counts).
+##
+## ROUNDS: Explosive, Oil, Tesla, Glue, Black Hole, Slayer and Serrated trinkets load
+## bullets. Every shot the turret fires uses up one loaded bullet of EACH kind and
+## carries all of them (see ShotInfo). Where the bullet lands, the ShotEffects node
+## (made by this node, so there is nothing to add) works out what happens.
 ##
 ## Place it anywhere in the level, not inside a mesh, for example as a child of the
 ## Turret. It finds the SlotMachine by itself. The TrinketSocket screens, the turret
-## (for damage boosts) and later the vending machine all find it through the group
+## (for boosts and rounds) and later the vending machine all find it through the group
 ## "trinket_loadout".
 ##
-## Testing: press Y to put the next test trinket into the first free slot and U to
-## empty all the slots. (Turn that off with Debug Keys when the shop exists.)
+## Testing (Debug Keys): Y puts the next test trinket into the first free slot and U
+## empties the slots and the loaded bullets. Keys 1 to 7 load bullets of a rounds
+## trinket straight away, without a slot or a roll: 1 Explosive, 2 Oil, 3 Tesla,
+## 4 Glue, 5 Black Hole, 6 Slayer, 7 Serrated. Plain = the 1-icon amount, hold Shift
+## for the 2-icon amount, hold Ctrl for the 3-icon amount.
 
 ## A trinket's slot changed: something was equipped, removed or burnt.
 signal slot_changed(slot_index: int)
@@ -24,7 +34,8 @@ signal slot_changed(slot_index: int)
 signal trinket_triggered(slot_index: int, trinket: TrinketInstance)
 ## A trinket ran out of charges. (slot_changed follows right after.)
 signal trinket_burnt(slot_index: int, trinket: TrinketInstance)
-## The damage boost changed: the multiplier (1.0 = none) and how many boosted shots are left.
+## The damage boost or the loaded rounds changed (the turret screens refresh on this).
+## The boost multiplier (1.0 = none) and how many boosted shots are left.
 signal boost_changed(multiplier: float, shots_left: int)
 
 ## One entry per slot. Leave it empty to get two slots, Red and Blue.
@@ -33,11 +44,19 @@ signal boost_changed(multiplier: float, shots_left: int)
 @export var slot_machine: SlotMachine
 
 @export_group("Testing")
-## Keys Y (equip the next test trinket) and U (empty all slots).
+## Keys Y (equip the next test trinket), U (empty all slots) and 1 to 7 (load rounds).
 @export var debug_keys: bool = true
-## The trinkets that Y cycles through. Leave it empty to use three made in code:
-## Ammo Pouch (+6 bullets), Lucky Coin (+2 coins) and Heavy Rounds (x2 damage).
+## The trinkets that Y cycles through. Leave it empty to use ones made in code: Ammo
+## Pouch (+6 bullets), Lucky Coin (+2 coins), Heavy Rounds (x2 damage) and the seven
+## rounds trinkets. To tune a rounds trinket's numbers, make a TrinketData file for
+## it, set them in the Inspector and drag it in here: it is used by Y and by keys 1 to 7
+## in place of the one made in code.
 @export var test_trinkets: Array[TrinketData] = []
+
+## Bullets loaded by one kind of rounds trinket.
+class LoadedRounds extends RefCounted:
+	var data: TrinketData
+	var bullets_left: int = 0
 
 var _slots: Array[TrinketSlotData] = []
 var _slot_symbols: Array[SlotSymbol] = []  # the icon of each slot, made once and reused
@@ -46,7 +65,11 @@ var _equipped: Array[TrinketInstance] = []  # null where a slot is empty
 var _boost_multiplier: float = 1.0
 var _boost_shots_left: int = 0
 
+var _rounds: Dictionary = {}  # TrinketData.Effect (as a number) -> LoadedRounds
+var _effects: ShotEffects
+
 var _default_trinkets: Array[TrinketData] = []
+var _special_defaults: Array[TrinketData] = []
 var _next_test: int = 0
 
 
@@ -76,8 +99,14 @@ func _ready() -> void:
 	else:
 		slot_machine.spin_finished.connect(_on_spin_finished)
 
+	# Works out what the loaded rounds do when a bullet lands.
+	_effects = ShotEffects.new()
+	_effects.name = "ShotEffects"
+	add_child(_effects)
+
 	print("Trinkets: %d slots ready.%s" % [
-			_slots.size(), "  Y equips a test trinket, U empties the slots." if debug_keys else ""])
+			_slots.size(),
+			"  Y equips a test trinket, U empties the slots, keys 1-7 load rounds (Shift/Ctrl = bigger)." if debug_keys else ""])
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -91,6 +120,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_debug_equip_next()
 		KEY_U:
 			_debug_clear()
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7:
+			_debug_load_rounds(int(key.keycode) - int(KEY_1), key)
 
 
 # --- Looking at the slots --------------------------------------------------
@@ -139,6 +170,12 @@ func boost_shots_left() -> int:
 	return _boost_shots_left
 
 
+## How many bullets are loaded for a kind of rounds (Explosive, Oil...). 0 if none.
+func rounds_left(effect: TrinketData.Effect) -> int:
+	var loaded: LoadedRounds = _rounds.get(int(effect))
+	return 0 if loaded == null else loaded.bullets_left
+
+
 # --- Changing the slots ----------------------------------------------------
 
 ## Puts a trinket in a slot (the first free one if slot_index is -1). Returns false
@@ -179,6 +216,8 @@ func remove(slot_index: int) -> TrinketInstance:
 	return trinket
 
 
+# --- Shots -------------------------------------------------------------------
+
 ## The turret calls this for every shot it fires. Returns the damage multiplier for
 ## that shot (1.0 when no boost is active) and uses up one boosted shot.
 func consume_shot_multiplier() -> float:
@@ -192,22 +231,52 @@ func consume_shot_multiplier() -> float:
 	return multiplier
 
 
+## The turret calls this once for every shot it fires. It uses up one boosted shot
+## and one loaded bullet of every kind of rounds, and returns what that bullet carries.
+func consume_shot() -> ShotInfo:
+	var info := ShotInfo.new()
+	info.multiplier = consume_shot_multiplier()
+
+	var used_up: Array[int] = []
+	for key in _rounds:
+		var loaded: LoadedRounds = _rounds[key]
+		info.effects.append(loaded.data)
+		loaded.bullets_left -= 1
+		if loaded.bullets_left <= 0:
+			used_up.append(key)
+	for key in used_up:
+		_rounds.erase(key)
+
+	if not info.effects.is_empty():
+		boost_changed.emit(_boost_multiplier, _boost_shots_left)  # refreshes the screens
+	return info
+
+
+## The turret calls this when a bullet lands. `base_damage` is the turret's damage
+## before multipliers. Returns true if the bullet hit an enemy (damage already dealt).
+func resolve_hit(hit: Dictionary, base_damage: float, shot: ShotInfo) -> bool:
+	if _effects == null:
+		return false
+	return _effects.resolve_bullet(hit, base_damage, shot)
+
+
 # --- After a roll ----------------------------------------------------------
 
 func _on_spin_finished(result: SlotLogic.SpinResult) -> void:
 	var triggered := false
 	for key in result.trinket_counts:
 		var slot_index: int = key
+		var icon_count: int = result.trinket_counts[key]  # how many reels showed the colour
 		var trinket := get_trinket(slot_index)
 		if trinket != null:
-			_trigger(slot_index, trinket)
+			_trigger(slot_index, trinket, icon_count)
 			triggered = true
 
 	if triggered:
 		_refresh_extra_symbols()  # a burnt trinket's icon leaves the reels
 
 
-func _trigger(slot_index: int, trinket: TrinketInstance) -> void:
+func _trigger(slot_index: int, trinket: TrinketInstance, icon_count: int = 1) -> void:
 	var data := trinket.data
 	match data.effect:
 		TrinketData.Effect.BONUS_AMMO:
@@ -220,10 +289,14 @@ func _trigger(slot_index: int, trinket: TrinketInstance) -> void:
 			_boost_multiplier = maxf(_boost_multiplier, data.amount)
 			_boost_shots_left += data.boost_shots
 			boost_changed.emit(_boost_multiplier, _boost_shots_left)
+		_:
+			if data.is_round():
+				_load_rounds(data, icon_count)
 
 	trinket.charges -= 1
-	print("Trinkets: %s (%s slot) triggered: %s.  %d charge(s) left." % [
-			data.display_name, _slots[slot_index].display_name, data.effect_text(), trinket.charges])
+	print("Trinkets: %s (%s slot, %d icon(s)) triggered: %s.  %d charge(s) left." % [
+			data.display_name, _slots[slot_index].display_name, icon_count,
+			data.effect_text(), trinket.charges])
 	trinket_triggered.emit(slot_index, trinket)
 
 	if trinket.is_burnt():
@@ -231,6 +304,23 @@ func _trigger(slot_index: int, trinket: TrinketInstance) -> void:
 		print("Trinkets: %s burnt out." % data.display_name)
 		trinket_burnt.emit(slot_index, trinket)
 		slot_changed.emit(slot_index)
+
+
+## Loads bullets for a rounds trinket: the amount for this many icons. If some of
+## that kind are still loaded, the new bullets are added to them.
+func _load_rounds(data: TrinketData, icon_count: int) -> void:
+	var bullets := data.bullets_for(icon_count)
+	if bullets <= 0:
+		return
+	var key := int(data.effect)
+	var loaded: LoadedRounds = _rounds.get(key)
+	if loaded == null:
+		loaded = LoadedRounds.new()
+		_rounds[key] = loaded
+	loaded.data = data
+	loaded.bullets_left += bullets
+	print("Trinkets: %s loaded, %d bullet(s) now." % [data.display_name, loaded.bullets_left])
+	boost_changed.emit(_boost_multiplier, _boost_shots_left)  # refreshes the screens
 
 
 # --- Reel icons ------------------------------------------------------------
@@ -307,8 +397,19 @@ func _debug_clear() -> void:
 	for i in _slots.size():
 		_equipped[i] = null
 		slot_changed.emit(i)
+	_rounds.clear()
+	boost_changed.emit(_boost_multiplier, _boost_shots_left)
 	_refresh_extra_symbols()
-	print("Trinkets: all slots emptied.")
+	print("Trinkets: all slots emptied and all loaded rounds cleared.")
+
+
+## Keys 1 to 7: loads rounds without a slot or a roll, for testing.
+func _debug_load_rounds(index: int, key: InputEventKey) -> void:
+	var specials := _special_pool()
+	if index < 0 or index >= specials.size():
+		return
+	var icons := 3 if key.ctrl_pressed else (2 if key.shift_pressed else 1)
+	_load_rounds(specials[index], icons)
 
 
 func _test_pool() -> Array[TrinketData]:
@@ -318,4 +419,25 @@ func _test_pool() -> Array[TrinketData]:
 		_default_trinkets.append(TrinketData.create("Ammo Pouch", TrinketData.Effect.BONUS_AMMO, 6.0, 5))
 		_default_trinkets.append(TrinketData.create("Lucky Coin", TrinketData.Effect.BONUS_COINS, 2.0, 5))
 		_default_trinkets.append(TrinketData.create("Heavy Rounds", TrinketData.Effect.DAMAGE_BOOST, 2.0, 4, 10))
+		_default_trinkets.append_array(_default_specials())
 	return _default_trinkets
+
+
+func _default_specials() -> Array[TrinketData]:
+	if _special_defaults.is_empty():
+		_special_defaults = TrinketPool.special_rounds()
+	return _special_defaults
+
+
+## The seven rounds trinkets in key order (1 to 7). A trinket of the same kind in
+## Test Trinkets (one you tuned in the Inspector) is used in place of the built-in one.
+func _special_pool() -> Array[TrinketData]:
+	var result: Array[TrinketData] = []
+	for built_in in _default_specials():
+		var chosen := built_in
+		for custom in test_trinkets:
+			if custom != null and custom.effect == built_in.effect:
+				chosen = custom
+				break
+		result.append(chosen)
+	return result

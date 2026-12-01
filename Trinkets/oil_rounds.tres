@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="TrinketData" format=3 uid="uid://gerykypl1pmx"]
+
+[ext_resource type="Script" uid="uid://c65mmxnet4mm8" path="res://Scripts/Trinkets/trinket_data.gd" id="1_32xid"]
+
+[resource]
+script = ExtResource("1_32xid")
+bullet_counts = null
+metadata/_custom_type_script = "uid://c65mmxnet4mm8"

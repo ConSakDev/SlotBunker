@@ -119,9 +119,8 @@ func _refresh() -> void:
 
 
 func _info_text(trinket: TrinketInstance) -> String:
-	if trinket.data.effect == TrinketData.Effect.DAMAGE_BOOST and _loadout.boost_shots_left() > 0:
-		return "BOOST x%.1f  %d SHOTS LEFT" % [_loadout.boost_multiplier(), _loadout.boost_shots_left()]
-	return trinket.data.effect_text()
+	var live := trinket.data.live_text(_loadout)  # boosted shots left, bullets loaded...
+	return live if live != "" else trinket.data.effect_text()
 
 
 ## The charge bar is a quad stretched sideways, shifted so it shrinks toward the left end.

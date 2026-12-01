@@ -58,8 +58,9 @@ func _ready() -> void:
 	spawner.enemy_killed.connect(_on_enemy_killed)
 
 
-func _on_enemy_killed(enemy: Enemy, zone: Enemy.Zone, _hit: Dictionary) -> void:
+func _on_enemy_killed(enemy: Enemy, zone: Enemy.Zone, hit: Dictionary) -> void:
 	var amount := head_kill_blood if zone == Enemy.Zone.HEAD else body_kill_blood
+	amount *= float(hit.get("blood_mult", 1.0))  # Serrated / Slayer rounds
 	var origin := enemy.global_position
 	var drain := _nearest_drain(origin)
 

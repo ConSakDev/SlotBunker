@@ -18,7 +18,8 @@ extends Interactable
 ##            └─ TrinketSocket (Node3D)  trinket_socket.gd, one per trinket slot
 ##
 ## A TrinketLoadout node (trinket_loadout.gd) anywhere in the level holds the trinkets.
-## The turret asks it for damage boosts (Heavy Rounds style trinkets).
+## The turret asks it for what each bullet carries (damage boosts, and the rounds:
+## Explosive, Oil, Tesla...) and hands every hit to it.
 ##
 ## Controls while manning it: mouse aims, left click fires, right click rolls
 ## the slots (costs coins), Space leaves.
@@ -149,7 +150,9 @@ func _try_shoot() -> void:
 		print("Turret: out of ammo")
 		return
 
-	var shot_multiplier := _shot_multiplier()
+	# What this bullet carries: the damage boost and any loaded rounds (Explosive,
+	# Oil, Tesla...). Each shot fired uses up one of each, whether it hits or not.
+	var shot := _consume_shot()
 	var hit := _fire_ray()
 	shot_fired.emit(hit)
 	if hit.is_empty():
@@ -157,15 +160,17 @@ func _try_shoot() -> void:
 
 	if show_debug_impacts:
 		_spawn_debug_impact(hit.position)
-	_apply_damage(hit, shot_multiplier)
+	_apply_damage(hit, shot)
 
 
-## Damage boost trinkets (Heavy Rounds...) make the next few shots hit harder. Each
-## shot fired uses up one boosted shot, whether it hits or not. 1.0 = no boost.
-func _shot_multiplier() -> float:
+## Asks the TrinketLoadout what the next bullet carries. With no loadout in the
+## level it is a plain bullet.
+func _consume_shot() -> ShotInfo:
 	if _loadout == null:
 		_loadout = get_tree().get_first_node_in_group("trinket_loadout") as TrinketLoadout
-	return 1.0 if _loadout == null else _loadout.consume_shot_multiplier()
+	if _loadout == null:
+		return ShotInfo.new()
+	return _loadout.consume_shot()
 
 
 ## Hitscan: the shot lands exactly where the crosshair is pointing.
@@ -185,14 +190,17 @@ func _fire_ray() -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
 
-## Anything with a `take_hit(damage, hit)` method (enemies, later) gets hurt.
-## The hit dictionary tells it where and which collider was struck, which is
-## what the style system will use for headshots.
-func _apply_damage(hit: Dictionary, multiplier: float = 1.0) -> void:
+## The TrinketLoadout works out what the bullet does where it landed (damage, and
+## every loaded round). If it didn't hit an enemy, anything else with a
+## `take_hit(damage, hit)` method still gets hurt the old way.
+func _apply_damage(hit: Dictionary, shot: ShotInfo) -> void:
+	if _loadout != null and _loadout.resolve_hit(hit, damage, shot):
+		return
+
 	var node := hit.collider as Node
 	while node != null:
 		if node.has_method("take_hit"):
-			node.take_hit(damage * multiplier, hit)
+			node.take_hit(damage * shot.multiplier, hit)
 			return
 		node = node.get_parent()
 
