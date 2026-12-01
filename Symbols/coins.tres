@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SlotSymbol" format=3 uid="uid://0scdjjw178v4"]
+
+[ext_resource type="Script" uid="uid://dxfyjybakkn7n" path="res://Scripts/Slots/slot_symbol.gd" id="1_pt6e5"]
+
+[resource]
+script = ExtResource("1_pt6e5")
+display_name = "Coins"
+color = Color(0.727144, 0.660008, 0.25968885, 1)
+weight = 25.0
+payout_type = 1
+payout_amount = 1
+metadata/_custom_type_script = "uid://dxfyjybakkn7n"

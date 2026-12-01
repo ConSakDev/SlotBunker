@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WaveGenerator" format=3 uid="uid://2seqksvy65pr"]
+
+[ext_resource type="Script" uid="uid://c76mdsl4qurkd" path="res://Scripts/Waves/spawn_option.gd" id="1_r00s8"]
+[ext_resource type="Script" uid="uid://b70cjvuu6e0t8" path="res://Scripts/Waves/wave_generator.gd" id="2_eijjb"]
+[ext_resource type="PackedScene" uid="uid://ccr1xjpc6uk0c" path="res://Scenes/enemy.tscn" id="2_q2nb1"]
+[ext_resource type="PackedScene" uid="uid://cw5f3086ns6cm" path="res://Scenes/enemy_elite.tscn" id="3_q2nb1"]
+
+[sub_resource type="Resource" id="Resource_q2nb1"]
+script = ExtResource("1_r00s8")
+enemy_scene = ExtResource("2_q2nb1")
+metadata/_custom_type_script = "uid://c76mdsl4qurkd"
+
+[sub_resource type="Resource" id="Resource_vxaki"]
+script = ExtResource("1_r00s8")
+enemy_scene = ExtResource("3_q2nb1")
+cost = 3.0
+first_wave = 5
+metadata/_custom_type_script = "uid://c76mdsl4qurkd"
+
+[resource]
+script = ExtResource("2_eijjb")
+options = Array[ExtResource("1_r00s8")]([SubResource("Resource_q2nb1"), SubResource("Resource_vxaki")])
+start_budget = 5.0
+metadata/_custom_type_script = "uid://b70cjvuu6e0t8"

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SlotSymbol" format=3 uid="uid://duefww75huxpu"]
+
+[ext_resource type="Script" uid="uid://dxfyjybakkn7n" path="res://Scripts/Slots/slot_symbol.gd" id="1_6ivh2"]
+
+[resource]
+script = ExtResource("1_6ivh2")
+display_name = "Bullets"
+color = Color(0.30914018, 0.437137, 0.9751027, 1)
+weight = 25.0
+payout_type = 2
+payout_amount = 5
+metadata/_custom_type_script = "uid://dxfyjybakkn7n"

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SpawnOption" format=3 uid="uid://sfed25nkw157"]
+
+[ext_resource type="PackedScene" uid="uid://cw5f3086ns6cm" path="res://Scenes/enemy_elite.tscn" id="1_22c7g"]
+[ext_resource type="Script" uid="uid://c76mdsl4qurkd" path="res://Scripts/Waves/spawn_option.gd" id="2_rtwep"]
+
+[resource]
+script = ExtResource("2_rtwep")
+enemy_scene = ExtResource("1_22c7g")
+cost = 3.0
+first_wave = 5
+metadata/_custom_type_script = "uid://c76mdsl4qurkd"

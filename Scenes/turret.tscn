@@ -1,0 +1,113 @@
+[gd_scene format=3 uid="uid://b1q8422nrigbv"]
+
+[ext_resource type="Script" uid="uid://d3cc8ym3xahwm" path="res://Scripts/Game/turret.gd" id="1_fcprl"]
+[ext_resource type="Script" uid="uid://hu7qhwl1ha6m" path="res://Scripts/Slots/slot_machine.gd" id="2_ku01o"]
+[ext_resource type="Script" uid="uid://bbsgknyewyyf" path="res://Scripts/Slots/slot_symbol.gd" id="3_628tr"]
+[ext_resource type="Resource" uid="uid://bujglnk0b087" path="res://Symbols/blank.tres" id="4_74mb1"]
+[ext_resource type="Resource" uid="uid://duefww75huxpu" path="res://Symbols/bullets.tres" id="5_hxjjt"]
+[ext_resource type="Script" uid="uid://bxjhdp4s4ie18" path="res://Scripts/Game/ammo_counter.gd" id="6_hpwha"]
+[ext_resource type="Script" uid="uid://cxuciqg25uy3m" path="res://Scripts/Slots/slot_lever.gd" id="7_628tr"]
+[ext_resource type="Script" uid="uid://bsxby2blgv74r" path="res://Scripts/Slots/coin_slot.gd" id="8_74mb1"]
+[ext_resource type="Script" uid="uid://uofqrsb7btxs" path="res://Scripts/Game/blood_bar.gd" id="9_hxjjt"]
+[ext_resource type="Script" uid="uid://dqr86a2bca0pe" path="res://Scripts/Trinkets/trinket_socket.gd" id="10_bfgsf"]
+[ext_resource type="Script" uid="uid://bmwnrsanveunq" path="res://Scripts/Trinkets/trinket_loadout.gd" id="11_gt1ld"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_gx4hu"]
+size = Vector3(0.8, 0.5, 0.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pxosb"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_27lag"]
+albedo_color = Color(0.9805859, 0.120030366, 0, 1)
+
+[sub_resource type="SphereMesh" id="SphereMesh_gx4hu"]
+material = SubResource("StandardMaterial3D_27lag")
+radius = 3.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ei6qo"]
+albedo_color = Color(0, 0, 0, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hv7to"]
+material = SubResource("StandardMaterial3D_ei6qo")
+size = Vector3(0.02, 0.05, 0.01)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gx4hu"]
+size = Vector3(0.8, 0.5, 0.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_8d3b4"]
+size = Vector3(0.15, 0.15, 1)
+
+[node name="Turret" type="StaticBody3D" unique_id=1216187998 node_paths=PackedStringArray("yaw_pivot", "pitch_pivot", "view_point")]
+script = ExtResource("1_fcprl")
+yaw_pivot = NodePath("YawPivot")
+pitch_pivot = NodePath("YawPivot/PitchPivot")
+view_point = NodePath("YawPivot/PitchPivot/ViewPoint")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=2035100427]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+shape = SubResource("BoxShape3D_gx4hu")
+
+[node name="YawPivot" type="Node3D" parent="." unique_id=1574802495]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+
+[node name="PitchPivot" type="Node3D" parent="YawPivot" unique_id=1134839385]
+
+[node name="ViewPoint" type="Marker3D" parent="YawPivot/PitchPivot" unique_id=1403098413]
+transform = Transform3D(1, 0, 0, 0, 0.9659258, 0.25881904, 0, -0.25881904, 0.9659258, 0, 0.565, 0.74)
+
+[node name="SlotMachine" type="Node3D" parent="YawPivot/PitchPivot/ViewPoint" unique_id=691646673]
+transform = Transform3D(1, 0, 0, 0, 0.93969256, 0.3420201, 0, -0.3420201, 0.93969256, 0, -0.31, -0.655)
+script = ExtResource("2_ku01o")
+symbols = Array[ExtResource("3_628tr")]([ExtResource("4_74mb1"), ExtResource("5_hxjjt")])
+
+[node name="AmmoCounter" type="Node3D" parent="YawPivot/PitchPivot/ViewPoint" unique_id=940048974]
+transform = Transform3D(0.6, 0, 0, 0, 0.5638156, 0.20521209, 0, -0.20521209, 0.5638156, 0.252, -0.325, -0.58)
+script = ExtResource("6_hpwha")
+
+[node name="Lever" type="Node3D" parent="YawPivot/PitchPivot/ViewPoint" unique_id=1876561072]
+transform = Transform3D(0.05, 0, 0, 0, 0.27189234, 0.021130914, 0, -0.12678549, 0.04531539, 0.425, -0.5, -0.594)
+script = ExtResource("7_628tr")
+
+[node name="LeverMesh" type="MeshInstance3D" parent="YawPivot/PitchPivot/ViewPoint/Lever" unique_id=895707143]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.033041954, 0.32532668, 0.19231701)
+mesh = SubResource("BoxMesh_pxosb")
+
+[node name="Knob" type="MeshInstance3D" parent="YawPivot/PitchPivot/ViewPoint/Lever" unique_id=2019269795]
+transform = Transform3D(0.395, 0, 0, 0, 0.395, 0, 0, 0, 0.395, 0, 0.93141913, 0.15586376)
+mesh = SubResource("SphereMesh_gx4hu")
+
+[node name="TrinketSocketRed" type="Node3D" parent="YawPivot/PitchPivot/ViewPoint/Lever/Knob" unique_id=1006269899]
+transform = Transform3D(30.379745, 0, 0, 0, 5.0440235, -0.4412949, 0, 2.647771, 30.264145, 0, 0, 3.125)
+script = ExtResource("10_bfgsf")
+
+[node name="CoinSlotMesh" type="MeshInstance3D" parent="YawPivot/PitchPivot/ViewPoint" unique_id=81662489]
+transform = Transform3D(1, 0, 0, 0, -4.3711392e-08, -1.0000001, 0, 1.0000001, -4.3711392e-08, 0.010207668, -0.39281422, -0.53181577)
+mesh = SubResource("BoxMesh_hv7to")
+
+[node name="CoinSlot" type="Node3D" parent="YawPivot/PitchPivot/ViewPoint/CoinSlotMesh" unique_id=1103458644 node_paths=PackedStringArray("start_point")]
+transform = Transform3D(1, 0, 0, 0, -4.371138e-08, 0.9999999, 0, -0.9999999, -4.371138e-08, 0, 0, 0)
+script = ExtResource("8_74mb1")
+start_point = NodePath("../CoinStart")
+
+[node name="CoinStart" type="Marker3D" parent="YawPivot/PitchPivot/ViewPoint/CoinSlotMesh" unique_id=1412142647]
+transform = Transform3D(1, 0, 0, 0, 1, -1.4210855e-14, 0, 1.4210855e-14, 1, -0.2282218, 0.30219573, -0.20051634)
+
+[node name="BloodBar" type="Node3D" parent="YawPivot/PitchPivot/ViewPoint" unique_id=1422877694]
+transform = Transform3D(0.6, 0, 0, 0, 0.5638156, 0.20521209, 0, -0.20521209, 0.5638156, -0.259, -0.34, -0.605)
+script = ExtResource("9_hxjjt")
+
+[node name="TrinketSocketBlue" type="Node3D" parent="YawPivot/PitchPivot/ViewPoint" unique_id=1466133462]
+transform = Transform3D(0.6, 0, 0, 0, 0.5638156, 0.20521209, 0, -0.20521209, 0.5638156, -0.255, -0.24, -1.094)
+script = ExtResource("10_bfgsf")
+slot_index = 1
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="YawPivot/PitchPivot" unique_id=831856544]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+mesh = SubResource("BoxMesh_gx4hu")
+
+[node name="GunMesh" type="MeshInstance3D" parent="YawPivot/PitchPivot" unique_id=1435399218]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, -0.5)
+mesh = SubResource("BoxMesh_8d3b4")
+
+[node name="TrinketLoadout" type="Node" parent="." unique_id=1961185516]
+script = ExtResource("11_gt1ld")

@@ -1,0 +1,43 @@
+[gd_scene format=3 uid="uid://damsixqxwlu4j"]
+
+[ext_resource type="Script" uid="uid://ch65dd0yc0b8c" path="res://Scripts/Player/first_person_controller.gd" id="1_v0iea"]
+[ext_resource type="Script" uid="uid://c0kl7387jyvvs" path="res://Scripts/Player/crosshair.gd" id="2_cvnsp"]
+[ext_resource type="Script" uid="uid://i5fu4dya6wau" path="res://Scripts/Player/health_bar.gd" id="3_6t5aa"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_gx4hu"]
+radius = 0.3
+height = 1.8
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_gx4hu"]
+radius = 0.2
+
+[node name="Player" type="CharacterBody3D" unique_id=1009434442]
+script = ExtResource("1_v0iea")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1715207619]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_gx4hu")
+
+[node name="Head" type="CollisionShape3D" parent="." unique_id=788641656]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+shape = SubResource("SphereShape3D_gx4hu")
+
+[node name="Camera3D" type="Camera3D" parent="Head" unique_id=1979620067]
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1291295438]
+
+[node name="Crosshair" type="Control" parent="HUD" unique_id=257226166]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_cvnsp")
+
+[node name="HealthBar" type="Control" parent="HUD" unique_id=572156588]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("3_6t5aa")

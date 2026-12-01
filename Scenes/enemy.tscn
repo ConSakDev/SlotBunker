@@ -1,0 +1,63 @@
+[gd_scene format=3 uid="uid://ccr1xjpc6uk0c"]
+
+[ext_resource type="Script" uid="uid://51roenlqsnn3" path="res://Scripts/Enemies/enemy.gd" id="1_1f0kj"]
+[ext_resource type="Script" uid="uid://cvllltmo188ih" path="res://Scripts/Enemies/hitbox.gd" id="1_hghv2"]
+[ext_resource type="Script" uid="uid://c183w4ienr0sb" path="res://Scripts/Enemies/stumble_movement.gd" id="2_afpow"]
+
+[sub_resource type="Resource" id="Resource_8d3b4"]
+script = ExtResource("2_afpow")
+metadata/_custom_type_script = "uid://c183w4ienr0sb"
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_gx4hu"]
+height = 1.5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8d3b4"]
+albedo_color = Color(1, 0.21960784, 0.25882354, 1)
+metallic = 0.51
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_gx4hu"]
+material = SubResource("StandardMaterial3D_8d3b4")
+radius = 0.3
+height = 1.5
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_gx4hu"]
+radius = 0.22
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pxosb"]
+albedo_color = Color(0.9096201, 0.13763663, 1.92523e-07, 1)
+metallic = 0.5
+
+[sub_resource type="SphereMesh" id="SphereMesh_gx4hu"]
+material = SubResource("StandardMaterial3D_pxosb")
+radius = 0.22
+height = 0.44
+
+[node name="Enemy" type="Node3D" unique_id=1970087529]
+script = ExtResource("1_1f0kj")
+movement = SubResource("Resource_8d3b4")
+
+[node name="Body" type="AnimatableBody3D" parent="." unique_id=1011486228]
+sync_to_physics = false
+script = ExtResource("1_hghv2")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Body" unique_id=550938733]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+shape = SubResource("CapsuleShape3D_gx4hu")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Body" unique_id=1853920821]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+mesh = SubResource("CapsuleMesh_gx4hu")
+
+[node name="Head" type="AnimatableBody3D" parent="." unique_id=856894423]
+sync_to_physics = false
+script = ExtResource("1_hghv2")
+zone = 1
+damage_multiplier = 2.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Head" unique_id=2035900470]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, 0)
+shape = SubResource("SphereShape3D_gx4hu")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Head" unique_id=108882411]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, 0)
+mesh = SubResource("SphereMesh_gx4hu")

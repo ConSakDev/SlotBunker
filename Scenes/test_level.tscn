@@ -1,0 +1,214 @@
+[gd_scene format=3 uid="uid://048kbyig0u0a"]
+
+[ext_resource type="Script" uid="uid://n3yxem0l1nqy" path="res://Scripts/Game/bunker_door.gd" id="1_1rqgg"]
+[ext_resource type="PackedScene" uid="uid://damsixqxwlu4j" path="res://Scenes/player.tscn" id="1_dtjkg"]
+[ext_resource type="Script" uid="uid://csgeeox8gweau" path="res://Scripts/Game/hallway.gd" id="1_mwmob"]
+[ext_resource type="Script" uid="uid://xp6u2fypwcfj" path="res://Scripts/Player/interactable.gd" id="2_dtjkg"]
+[ext_resource type="PackedScene" uid="uid://b1q8422nrigbv" path="res://Scenes/turret.tscn" id="3_eglq2"]
+[ext_resource type="Script" uid="uid://cdnucrttrko1c" path="res://Scripts/Game/blood_drain.gd" id="3_p51s7"]
+[ext_resource type="Script" uid="uid://dea6xbyxlkfrr" path="res://Scripts/Slots/slot_debug.gd" id="4_2yvf5"]
+[ext_resource type="Script" uid="uid://bbsgknyewyyf" path="res://Scripts/Slots/slot_symbol.gd" id="5_3ihge"]
+[ext_resource type="Resource" uid="uid://bujglnk0b087" path="res://Symbols/blank.tres" id="6_akkqd"]
+[ext_resource type="Resource" uid="uid://duefww75huxpu" path="res://Symbols/bullets.tres" id="7_8v7by"]
+[ext_resource type="Script" uid="uid://bqe2bvyt0mghc" path="res://Scripts/Game/game_over_screen.gd" id="12_mwmob"]
+[ext_resource type="Script" uid="uid://b7f2eprh0lvfy" path="res://Scripts/Waves/wave_spawner.gd" id="14_so54a"]
+[ext_resource type="Script" uid="uid://c7joefbfl12a0" path="res://Scripts/Waves/wave_data.gd" id="15_p51s7"]
+[ext_resource type="Resource" uid="uid://ctul2h7audlb0" path="res://Waves/wave_01.tres" id="16_fbmvr"]
+[ext_resource type="Resource" uid="uid://bmjvweoajgbsg" path="res://Waves/wave_02.tres" id="17_7alf0"]
+[ext_resource type="Script" uid="uid://c76mdsl4qurkd" path="res://Scripts/Waves/spawn_option.gd" id="17_260qw"]
+[ext_resource type="Script" uid="uid://ilvcrbyt0y5y" path="res://Scripts/Game/blood_system.gd" id="17_fbmvr"]
+[ext_resource type="Resource" uid="uid://cji2ekdfss7lr" path="res://Waves/enemy_spawn.tres" id="18_c8cyl"]
+[ext_resource type="Script" uid="uid://ct7g1vlsvntol" path="res://Scripts/Game/blood_donation_machine.gd" id="18_fbmvr"]
+[ext_resource type="Script" uid="uid://ykp3idkymdid" path="res://Scripts/Waves/wave_generator.gd" id="18_pkn5o"]
+[ext_resource type="Resource" uid="uid://sfed25nkw157" path="res://Waves/enemy_elite_spawn.tres" id="19_y42of"]
+[ext_resource type="Script" uid="uid://6k7ejgpfvobq" path="res://Scripts/Game/run_flow.gd" id="23_y42of"]
+[ext_resource type="Script" uid="uid://d3lerio2rovv7" path="res://Scripts/Game/start_lever.gd" id="24_0j4h4"]
+[ext_resource type="Script" uid="uid://cm4uaqak20wbc" path="res://Scripts/Shop/vending_machine.gd" id="25_v608p"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_8d3b4"]
+size = Vector3(3, 2.2, 0.15)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gx4hu"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_8d3b4"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_gx4hu"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_pxosb"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hv7to"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_0212m"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_8d3b4"]
+albedo_color = Color(0.9805859, 0.120030366, 0, 1)
+
+[sub_resource type="SphereMesh" id="SphereMesh_xgl4d"]
+material = SubResource("StandardMaterial3D_8d3b4")
+radius = 3.0
+
+[sub_resource type="Resource" id="Resource_eijjb"]
+script = ExtResource("18_pkn5o")
+options = Array[ExtResource("17_260qw")]([ExtResource("18_c8cyl"), ExtResource("19_y42of")])
+metadata/_custom_type_script = "uid://b70cjvuu6e0t8"
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_pxosb"]
+size = Vector3(1, 1.1748047, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hv7to"]
+size = Vector3(1, 1.9, 0.6)
+
+[node name="TestLevel" type="Node3D" unique_id=1062242396]
+
+[node name="Hallway" type="Node3D" parent="." unique_id=1280163323 node_paths=PackedStringArray("door")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.054421)
+script = ExtResource("1_mwmob")
+width = 10.0
+length = 20.0
+door = NodePath("BunkerDoor")
+
+[node name="BunkerDoor" type="Node3D" parent="Hallway" unique_id=698915132]
+script = ExtResource("1_1rqgg")
+
+[node name="DoorMesh" type="MeshInstance3D" parent="Hallway/BunkerDoor" unique_id=503130386]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+mesh = SubResource("BoxMesh_8d3b4")
+
+[node name="BloodDrain" type="Node3D" parent="Hallway" unique_id=4248301]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.09, -7.698)
+script = ExtResource("3_p51s7")
+
+[node name="BloodDrain2" type="Node3D" parent="Hallway" unique_id=690474751]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.09, -2.137)
+script = ExtResource("3_p51s7")
+
+[node name="BloodDrain3" type="Node3D" parent="Hallway" unique_id=1407308452]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.09, -15.977)
+script = ExtResource("3_p51s7")
+
+[node name="BunkerFloor" type="CSGBox3D" parent="." unique_id=310896779]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.0206766, 0)
+use_collision = true
+size = Vector3(4, 0.5, 4)
+
+[node name="Player" parent="." unique_id=1009434442 instance=ExtResource("1_dtjkg")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.320677, 0)
+
+[node name="TestCube" type="StaticBody3D" parent="." unique_id=394724080 node_paths=PackedStringArray("view_point")]
+transform = Transform3D(-1.0927847e-08, 0, 0.25, 0, 0.25, 0, -0.25, 0, -1.0927847e-08, -1.6398294, 6.1528716, -0.009209871)
+visible = false
+script = ExtResource("2_dtjkg")
+view_point = NodePath("Viewpoint")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="TestCube" unique_id=1526708146]
+mesh = SubResource("BoxMesh_gx4hu")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TestCube" unique_id=1907356338]
+shape = SubResource("BoxShape3D_8d3b4")
+
+[node name="Viewpoint" type="Marker3D" parent="TestCube" unique_id=666915687]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5632992, 1.5)
+
+[node name="Turret" parent="." unique_id=1216187998 node_paths=PackedStringArray("exit_point") instance=ExtResource("3_eglq2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.74114, -2.5356846)
+aim_sensitivity = 0.002
+max_yaw_degrees = 80.0
+min_pitch_degrees = -80.0
+max_pitch_degrees = 80.0
+exit_point = NodePath("../TurretExit")
+
+[node name="TurretExit" type="Marker3D" parent="." unique_id=2052915766]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5768148, 5.4076457, -1.263376)
+
+[node name="BloodDonationMachine" type="StaticBody3D" parent="." unique_id=929418304]
+transform = Transform3D(0.5, 0, 0, 0, 1.5, 0, 0, 0, 0.5, -1.876018, 6.0386705, 0)
+script = ExtResource("18_fbmvr")
+coins_given = 5
+only_when_broke = false
+label_offset = Vector3(0, 1, 0)
+right_click_exits = false
+quick_use = true
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BloodDonationMachine" unique_id=580645684]
+shape = SubResource("BoxShape3D_gx4hu")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BloodDonationMachine/CollisionShape3D" unique_id=975414152]
+mesh = SubResource("BoxMesh_pxosb")
+
+[node name="StartLever" type="StaticBody3D" parent="." unique_id=2068760203 node_paths=PackedStringArray("handle")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4998105, 6.1911693, -1.8244033)
+script = ExtResource("24_0j4h4")
+handle = NodePath("Handle")
+right_click_exits = false
+quick_use = true
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StartLever" unique_id=1140447219]
+transform = Transform3D(0.465, 0, 0, 0, 0.465, 0, 0, 0, 0.465, 0, 0.116551876, 0)
+shape = SubResource("BoxShape3D_hv7to")
+
+[node name="Handle" type="Node3D" parent="StartLever" unique_id=1368796795]
+transform = Transform3D(0.05, 0, 0, 0, 0.27189234, 0.021130914, 0, -0.12678549, 0.04531539, 0, 0, 0)
+
+[node name="Handle" type="MeshInstance3D" parent="StartLever/Handle" unique_id=1249483026]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.033041954, 0.32532668, 0.19231701)
+mesh = SubResource("BoxMesh_0212m")
+
+[node name="Knob" type="MeshInstance3D" parent="StartLever/Handle" unique_id=1372161093]
+transform = Transform3D(0.395, 0, 0, 0, 0.395, 0, 0, 0, 0.395, 0, 0.93141913, 0.15586376)
+mesh = SubResource("SphereMesh_xgl4d")
+
+[node name="Gameplay" type="Node" parent="." unique_id=324784442]
+
+[node name="SlotDebug" type="Node" parent="Gameplay" unique_id=128516478]
+script = ExtResource("4_2yvf5")
+symbols = Array[ExtResource("5_3ihge")]([ExtResource("6_akkqd"), ExtResource("7_8v7by")])
+
+[node name="GameOverScreen" type="CanvasLayer" parent="Gameplay" unique_id=894675418]
+script = ExtResource("12_mwmob")
+
+[node name="WaveSpawner" type="Node" parent="Gameplay" unique_id=1346941356 node_paths=PackedStringArray("hallway")]
+script = ExtResource("14_so54a")
+hallway = NodePath("../../Hallway")
+waves = Array[ExtResource("15_p51s7")]([ExtResource("16_fbmvr"), ExtResource("17_7alf0")])
+generator = SubResource("Resource_eijjb")
+
+[node name="BloodSystem" type="Node" parent="Gameplay" unique_id=1765906054 node_paths=PackedStringArray("spawner")]
+script = ExtResource("17_fbmvr")
+spawner = NodePath("../WaveSpawner")
+
+[node name="RunFlow" type="Node" parent="Gameplay" unique_id=980814306]
+script = ExtResource("23_y42of")
+
+[node name="Lighting" type="Node" parent="." unique_id=370593944]
+
+[node name="Light" type="AreaLight3D" parent="Lighting" unique_id=1541643748]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0.237, 8.396559, -1.6448035)
+light_color = Color(1, 1, 0.50980395, 1)
+light_energy = 4.0
+area_range = 10.0
+
+[node name="Light2" type="AreaLight3D" parent="Lighting" unique_id=315247329]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0.237, 8.396559, -18.291725)
+light_color = Color(1, 1, 0.50980395, 1)
+light_energy = 10.0
+area_range = 20.0
+
+[node name="VendingMachine" type="StaticBody3D" parent="." unique_id=100134397 node_paths=PackedStringArray("view_point", "exit_point")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 1.1350684, 6.2664638, 1.6411829)
+script = ExtResource("25_v608p")
+screen_offset = Vector3(0, 0.6, 0.31)
+view_point = NodePath("ViewPoint")
+exit_point = NodePath("ExitPoint")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="VendingMachine" unique_id=1483104584]
+transform = Transform3D(1.21, 0, 0, 0, 1.21, 0, 0, 0, 1.21, 0, 0.18282652, 0)
+shape = SubResource("BoxShape3D_pxosb")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="VendingMachine" unique_id=1297157153]
+mesh = SubResource("BoxMesh_hv7to")
+
+[node name="ViewPoint" type="Marker3D" parent="VendingMachine" unique_id=1288167986]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 1)
+
+[node name="ExitPoint" type="Marker3D" parent="VendingMachine" unique_id=1266242499]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1)

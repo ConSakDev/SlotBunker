@@ -1,0 +1,10 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Imported translations (generated from CSV)
+*.translation
+
+# Mono / C# builds
+.mono/
+mono_crash.*.json

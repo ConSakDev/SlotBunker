@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SlotSymbol" format=3 uid="uid://bujglnk0b087"]
+
+[ext_resource type="Script" uid="uid://dxfyjybakkn7n" path="res://Scripts/Slots/slot_symbol.gd" id="1_minwu"]
+
+[resource]
+script = ExtResource("1_minwu")
+display_name = "Blank"
+color = Color(0.49747366, 0.49747366, 0.49747366, 1)
+weight = 40.0
+metadata/_custom_type_script = "uid://dxfyjybakkn7n"

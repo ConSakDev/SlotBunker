@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WaveData" format=3 uid="uid://ctul2h7audlb0"]
+
+[ext_resource type="Script" uid="uid://bleeqxknv8oj7" path="res://Scripts/Waves/wave_entry.gd" id="1_wwa2y"]
+[ext_resource type="PackedScene" uid="uid://ccr1xjpc6uk0c" path="res://Scenes/enemy.tscn" id="2_imglm"]
+[ext_resource type="Script" uid="uid://c7joefbfl12a0" path="res://Scripts/Waves/wave_data.gd" id="2_ypftn"]
+
+[sub_resource type="Resource" id="Resource_ippfm"]
+script = ExtResource("1_wwa2y")
+enemy_scene = ExtResource("2_imglm")
+metadata/_custom_type_script = "uid://bleeqxknv8oj7"
+
+[resource]
+script = ExtResource("2_ypftn")
+entries = Array[ExtResource("1_wwa2y")]([SubResource("Resource_ippfm")])
