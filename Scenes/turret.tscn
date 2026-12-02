@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://b1q8422nrigbv"]
 
-[ext_resource type="Script" uid="uid://d3cc8ym3xahwm" path="res://Scripts/Game/turret.gd" id="1_fcprl"]
+[ext_resource type="Script" uid="uid://cpitbgdjtgg2m" path="res://Scripts/Game/turret.gd" id="1_fcprl"]
 [ext_resource type="Script" uid="uid://hu7qhwl1ha6m" path="res://Scripts/Slots/slot_machine.gd" id="2_ku01o"]
 [ext_resource type="Script" uid="uid://bbsgknyewyyf" path="res://Scripts/Slots/slot_symbol.gd" id="3_628tr"]
 [ext_resource type="Resource" uid="uid://bujglnk0b087" path="res://Symbols/blank.tres" id="4_74mb1"]
@@ -10,7 +10,8 @@
 [ext_resource type="Script" uid="uid://bsxby2blgv74r" path="res://Scripts/Slots/coin_slot.gd" id="8_74mb1"]
 [ext_resource type="Script" uid="uid://uofqrsb7btxs" path="res://Scripts/Game/blood_bar.gd" id="9_hxjjt"]
 [ext_resource type="Script" uid="uid://dqr86a2bca0pe" path="res://Scripts/Trinkets/trinket_socket.gd" id="10_bfgsf"]
-[ext_resource type="Script" uid="uid://bmwnrsanveunq" path="res://Scripts/Trinkets/trinket_loadout.gd" id="11_gt1ld"]
+[ext_resource type="Script" uid="uid://bqwhc5r641agp" path="res://Scripts/Game/turret_fx.gd" id="11_27lag"]
+[ext_resource type="Script" uid="uid://b4g6kh717dvv8" path="res://Scripts/Trinkets/trinket_loadout.gd" id="11_gt1ld"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_gx4hu"]
 size = Vector3(0.8, 0.5, 0.8)
@@ -108,6 +109,13 @@ mesh = SubResource("BoxMesh_gx4hu")
 [node name="GunMesh" type="MeshInstance3D" parent="YawPivot/PitchPivot" unique_id=1435399218]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, -0.5)
 mesh = SubResource("BoxMesh_8d3b4")
+
+[node name="Muzzle" type="Marker3D" parent="YawPivot/PitchPivot" unique_id=2021492715]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25430596, -1.0149443)
+script = ExtResource("11_27lag")
+dot_size = 0.01
+wall_spark_count = 12
+wall_flash_size = 0.26
 
 [node name="TrinketLoadout" type="Node" parent="." unique_id=1961185516]
 script = ExtResource("11_gt1ld")

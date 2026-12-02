@@ -23,6 +23,11 @@ extends Node3D
 ## Every enemy joins the group "enemies" (the trinket effects use it to find them).
 ## Status effects it can have: oil and burning (Oil Rounds), slowed (glue puddles)
 ## and pulled (black holes). Oil and fire show as a coat over every mesh of the enemy.
+##
+## Health bar: a thin vertical bar on the front of its torso (the way Dead Space shows
+## the hero's health on his back). It is built by this script, so there is nothing to
+## add to the enemy scene. It starts blue, turns yellow as the health drops and red when
+## it is critical. See the "Health Bar" group in the Inspector for size, place and colours.
 
 enum Zone { BODY, HEAD }
 
@@ -43,7 +48,7 @@ signal reached_door(enemy: Enemy)
 
 @export_group("Type")
 ## Elites take only a percentage of their max health from a black hole instead of
-## dying outright. (No elite enemies exist yet; this is the flag they will use.)
+## dying outright. Tick it on the root of every elite enemy scene.
 @export var is_elite: bool = false
 
 @export_group("Hallway")
@@ -58,6 +63,25 @@ signal reached_door(enemy: Enemy)
 @export var wall_margin: float = 0.4
 ## How quickly it turns to face where it's heading.
 @export var turn_speed: float = 6.0
+
+@export_group("Health Bar")
+## Show the vertical health bar on the torso.
+@export var show_health_bar: bool = true
+## Where the middle of the bar is, relative to the enemy's feet. The enemy faces -Z, so
+## a negative Z is its FRONT: set Z to just in front of the body's surface.
+@export var bar_position: Vector3 = Vector3(0.0, 0.75, -0.305)
+## Width and height of the bar in metres.
+@export var bar_size: Vector2 = Vector2(0.1, 0.7)
+## Colour at full health.
+@export var bar_full_color: Color = Color(0.2, 0.5, 1.0)
+## Colour at the "yellow" point.
+@export var bar_warning_color: Color = Color(1.0, 0.85, 0.1)
+## Colour when critical.
+@export var bar_critical_color: Color = Color(1.0, 0.1, 0.1)
+## At this share of health the bar is fully yellow (0.5 = half health).
+@export_range(0.0, 1.0, 0.01) var bar_yellow_at: float = 0.5
+## At or below this share of health the bar is fully red.
+@export_range(0.0, 1.0, 0.01) var bar_red_at: float = 0.25
 
 @export_group("Attack")
 ## Damage dealt to the door each time it attacks.
@@ -96,11 +120,16 @@ var _hold_time_left: float = 0.0
 var _oil_material: StandardMaterial3D
 var _fire_material: StandardMaterial3D
 var _embers: CPUParticles3D
+# Health bar parts (built in _ready).
+var _bar_root: Node3D
+var _bar_fill: Node3D
+var _bar_fill_material: StandardMaterial3D
 
 
 func _ready() -> void:
 	add_to_group("enemies")
 	health = max_health
+	_build_health_bar()
 
 	if hallway == null:
 		push_warning("%s has no Hallway, so it will stand still." % name)
@@ -196,6 +225,7 @@ func take_damage(amount: float, zone: Zone, hit: Dictionary) -> void:
 		return
 
 	health -= amount
+	_update_health_bar()
 	if debug_prints and not hit.get("quiet", false):
 		print("%s hit in the %s for %.0f (%.0f HP left)" % [
 				name, Zone.keys()[zone], amount, maxf(health, 0.0)])
@@ -210,6 +240,8 @@ func _die(zone: Zone, hit: Dictionary) -> void:
 	oiled = false
 	burning = false
 	_update_look()
+	if _bar_root != null:
+		_bar_root.visible = false
 
 	# Stop being a target while it plays out its death.
 	for node in find_children("*", "AnimatableBody3D", true, false):
@@ -219,10 +251,79 @@ func _die(zone: Zone, hit: Dictionary) -> void:
 		print("%s died (%s shot)" % [name, Zone.keys()[zone]])
 	died.emit(self, zone, hit)
 
-	# Placeholder death: shrink away, then disappear.
+	# Placeholder death: shrink away, then disappear. It shrinks to almost nothing and
+	# not to exactly zero, because a zero scale makes the physics engine (Jolt) complain
+	# about the hitboxes' transforms.
 	var tween := create_tween()
-	tween.tween_property(self, "scale", Vector3.ZERO, 0.25)
+	tween.tween_property(self, "scale", Vector3.ONE * 0.01, 0.25)
 	tween.finished.connect(queue_free)
+
+
+# --- Health bar ------------------------------------------------------------------
+
+## Builds the bar: a dark frame with a coloured fill in front of it. The fill is a box of
+## height 1 inside a pivot at the bottom of the bar, so scaling the pivot's Y makes it
+## shrink downward, toward the feet.
+func _build_health_bar() -> void:
+	if not show_health_bar:
+		return
+
+	_bar_root = Node3D.new()
+	_bar_root.name = "HealthBar"
+	_bar_root.position = bar_position
+	add_child(_bar_root)
+
+	var frame_material := StandardMaterial3D.new()
+	frame_material.albedo_color = Color(0.02, 0.02, 0.04)
+	frame_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	var frame_mesh := BoxMesh.new()
+	frame_mesh.size = Vector3(bar_size.x + 0.03, bar_size.y + 0.03, 0.02)
+	frame_mesh.material = frame_material
+	var frame := MeshInstance3D.new()
+	frame.mesh = frame_mesh
+	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_bar_root.add_child(frame)
+
+	_bar_fill_material = StandardMaterial3D.new()
+	_bar_fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_bar_fill_material.albedo_color = bar_full_color
+
+	var fill_mesh := BoxMesh.new()
+	fill_mesh.size = Vector3(bar_size.x, 1.0, 0.02)
+	fill_mesh.material = _bar_fill_material
+	var fill := MeshInstance3D.new()
+	fill.mesh = fill_mesh
+	fill.position = Vector3(0.0, 0.5, -0.012)  # half a unit up inside the pivot, a bit in front
+	fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	_bar_fill = Node3D.new()
+	_bar_fill.position = Vector3(0.0, -bar_size.y * 0.5, 0.0)  # the bottom edge of the bar
+	_bar_fill.add_child(fill)
+	_bar_root.add_child(_bar_fill)
+
+	_update_health_bar()
+
+
+## Sets the bar's length and colour from the current health.
+func _update_health_bar() -> void:
+	if _bar_fill == null:
+		return
+	var fraction := clampf(health / maxf(max_health, 0.001), 0.0, 1.0)
+	_bar_fill.scale = Vector3(1.0, maxf(bar_size.y * fraction, 0.0001), 1.0)
+	_bar_fill_material.albedo_color = _bar_color(fraction)
+
+
+## Blue at full health, yellow at `bar_yellow_at`, red at `bar_red_at` and below, blended
+## smoothly in between.
+func _bar_color(fraction: float) -> Color:
+	if fraction >= bar_yellow_at:
+		var span := maxf(1.0 - bar_yellow_at, 0.001)
+		return bar_warning_color.lerp(bar_full_color, (fraction - bar_yellow_at) / span)
+	if fraction > bar_red_at:
+		var span := maxf(bar_yellow_at - bar_red_at, 0.001)
+		return bar_critical_color.lerp(bar_warning_color, (fraction - bar_red_at) / span)
+	return bar_critical_color
 
 
 # --- Oil and burning ---------------------------------------------------------
@@ -262,6 +363,7 @@ func ignite(hit: Dictionary) -> void:
 	_burn_hit = hit.duplicate()
 	_burn_hit["source"] = "burn"
 	_burn_hit["quiet"] = true  # the ticks don't spam the Output panel
+	_burn_hit.erase("blood_scatter")  # burning to death is not an explosion
 	_update_look()
 
 
@@ -338,6 +440,8 @@ func _update_look() -> void:
 		overlay = _get_oil_material()
 
 	for node in find_children("*", "MeshInstance3D", true, false):
+		if _bar_root != null and _bar_root.is_ancestor_of(node):
+			continue  # the health bar keeps its own colours
 		(node as MeshInstance3D).material_overlay = overlay
 	_set_embers(burning)
 

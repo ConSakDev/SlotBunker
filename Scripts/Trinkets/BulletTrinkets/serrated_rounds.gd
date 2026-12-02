@@ -8,7 +8,10 @@ extends RoundsTrinket
 @export_range(1.0, 100.0, 0.5, "or_greater") var blood_multiplier: float = 2.0
 
 
-func _init() -> void:
+## The placeholder numbers of this trinket. NOT run when the game loads a saved
+## trinket (a saved file must keep exactly what you set, even when it equals a
+## default): only used when a trinket is made in code with no catalog file.
+func use_placeholder_values() -> void:
 	display_name = "Serrated Rounds"
 	bullet_counts = PackedInt32Array([5, 10, 15])
 	max_charges = 3  # PLACEHOLDER: not decided yet

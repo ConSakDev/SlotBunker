@@ -1,0 +1,22 @@
+[gd_scene format=3 uid="uid://osa7hwv0ol5g"]
+
+[ext_resource type="Shader" uid="uid://y4gbgp12q7d5" path="res://Shaders/psx_post.gdshader" id="1_ndvhi"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_gx4hu"]
+shader = ExtResource("1_ndvhi")
+shader_parameter/virtual_resolution = Vector2(800, 600)
+shader_parameter/color_levels = 32.0
+shader_parameter/dither_strength = 0.400000019
+shader_parameter/saturation = 1.0000000475
+
+[node name="CanvasLayer" type="CanvasLayer" unique_id=427989330]
+layer = 0
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=673460234]
+material = SubResource("ShaderMaterial_gx4hu")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

@@ -11,11 +11,21 @@ extends RoundsTrinket
 @export_range(0.0, 5.0, 0.05, "or_greater") var blast_damage_fraction: float = 0.5
 
 
-func _init() -> void:
+## The placeholder numbers of this trinket. NOT run when the game loads a saved
+## trinket (a saved file must keep exactly what you set, even when it equals a
+## default): only used when a trinket is made in code with no catalog file.
+func use_placeholder_values() -> void:
 	display_name = "Explosive Rounds"
 	bullet_counts = PackedInt32Array([5, 10, 15])
 	max_charges = 3  # PLACEHOLDER: not decided yet
 	shop_weight = 0.0  # not sold until the designer sets charges and price
+
+
+## Anything this hit kills scatters its blood around, as far as the blast reaches (the
+## BloodSystem reads "blood_scatter" from the hit). This is for the bullet's own hit; the
+## blast's splash on other enemies carries the same mark (see ShotEffects.explode).
+func modify_hit(h: ShotHit) -> void:
+	h.event["blood_scatter"] = maxf(float(h.event.get("blood_scatter", 0.0)), blast_radius)
 
 
 func after_hit(h: ShotHit) -> void:

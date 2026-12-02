@@ -37,6 +37,14 @@ extends Resource
 @export_range(0.0, 100.0, 0.1, "or_greater") var shop_weight: float = 10.0
 
 
+## OVERRIDE THIS to give a trinket made in code its placeholder numbers (name, charges,
+## bullet counts...). It is NOT called when a saved trinket loads: do not set these in
+## _init(), because Godot does not save a value that equals the default, so _init()
+## would silently overwrite what you set in the Inspector.
+func use_placeholder_values() -> void:
+	pass
+
+
 ## OVERRIDE THIS. It runs each time the trinket triggers. `loadout` is the turret's
 ## TrinketLoadout (to load rounds, add a boost...) and `icon_count` is how many
 ## reels showed the trinket's colour in that roll (1, 2 or 3).

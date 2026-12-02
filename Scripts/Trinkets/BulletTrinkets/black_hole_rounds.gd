@@ -17,7 +17,10 @@ const HOLE_COLOR := Color(0.6, 0.2, 1.0)
 @export_range(0.0, 1.0, 0.01) var elite_percent: float = 0.25
 
 
-func _init() -> void:
+## The placeholder numbers of this trinket. NOT run when the game loads a saved
+## trinket (a saved file must keep exactly what you set, even when it equals a
+## default): only used when a trinket is made in code with no catalog file.
+func use_placeholder_values() -> void:
 	display_name = "Black Hole Rounds"
 	bullet_counts = PackedInt32Array([1, 2, 3])
 	max_charges = 3  # PLACEHOLDER: not decided yet

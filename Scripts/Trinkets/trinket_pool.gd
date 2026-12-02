@@ -45,6 +45,11 @@ static func defaults() -> Array[TrinketData]:
 	if cat != null:
 		var from_catalog := cat.shop_trinkets()
 		if not from_catalog.is_empty():
+			var names: PackedStringArray = []
+			for trinket in from_catalog:
+				names.append("%s (weight %s)" % [trinket.display_name, str(trinket.shop_weight)])
+			print("TrinketPool: the shop can sell %d of the catalog's %d trinkets (Shop Weight above 0, as SAVED in the file): %s" % [
+					from_catalog.size(), cat.trinkets.size(), ", ".join(names)])
 			return from_catalog
 	return _built_in_shop()
 
@@ -103,7 +108,9 @@ static func _round(kind: GDScript) -> RoundsTrinket:
 		var found := cat.first_of(kind) as RoundsTrinket
 		if found != null:
 			return found
-	return kind.new() as RoundsTrinket
+	var made := kind.new() as RoundsTrinket
+	made.use_placeholder_values()
+	return made
 
 
 static func _shop(data: TrinketData, trinket_name: String, charges: int, price: int, weight: float) -> void:

@@ -15,7 +15,10 @@ extends RoundsTrinket
 @export_range(0.0, 60.0, 0.1, "or_greater") var oil_duration: float = 0.0
 
 
-func _init() -> void:
+## The placeholder numbers of this trinket. NOT run when the game loads a saved
+## trinket (a saved file must keep exactly what you set, even when it equals a
+## default): only used when a trinket is made in code with no catalog file.
+func use_placeholder_values() -> void:
 	display_name = "Oil Rounds"
 	bullet_counts = PackedInt32Array([10, 20, 30])
 	max_charges = 3  # PLACEHOLDER: not decided yet

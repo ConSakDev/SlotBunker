@@ -8,7 +8,11 @@ extends Node
 ## How the enemy died decides how much blood it gives, so this is also the first
 ## taste of the style system: a headshot is worth more than a body shot.
 ## Rounds trinkets (Serrated, Slayer) can multiply a kill's blood: the bonus
-## travels in the hit dictionary as "blood_mult" (1.0 when there is none).
+## travels in the hit dictionary as "blood_mult" (1.0 when there is none). A bigger
+## bonus also spills visibly MORE blood: more drops (the same total blood, split into
+## more drops) over a wider patch.
+## A kill by an explosion carries "blood_scatter" (the blast radius): its blood bursts
+## out in all directions, lands scattered around, and then runs to the drain.
 ##
 ## Add it as a plain Node in the level and assign the WaveSpawner. If there are
 ## no drains in the level, the blood goes straight into the bar.
@@ -22,6 +26,9 @@ extends Node
 
 @export_group("Drops")
 @export_range(1, 30, 1) var drops_per_kill: int = 8
+## A blood bonus multiplies the number of drops (x2 blood = twice the drops...), up to
+## this many per kill.
+@export_range(1, 400, 1) var max_drops_per_kill: int = 120
 ## How fast a drop slides toward the drain, in metres per second.
 @export var drop_speed: float = 3.0
 ## Size of a drop, in metres.
@@ -29,6 +36,12 @@ extends Node
 ## How far around the body the drops start.
 @export var start_spread: float = 0.35
 @export var drop_color: Color = Color(0.55, 0.02, 0.03)
+
+@export_group("Explosion scatter")
+## How far an explosion throws the blood, as a multiple of the blast radius.
+@export_range(0.5, 5.0, 0.1) var scatter_radius_factor: float = 1.5
+## Seconds the blood takes to fly out to where it lands.
+@export_range(0.1, 2.0, 0.05) var scatter_flight_time: float = 0.4
 
 ## Prints each kill and where its blood goes to the Output panel.
 @export var debug_prints: bool = true
@@ -64,6 +77,7 @@ func _on_enemy_killed(enemy: Enemy, zone: Enemy.Zone, hit: Dictionary) -> void:
 	var amount := head_kill_blood if zone == Enemy.Zone.HEAD else body_kill_blood
 	var bonus := float(hit.get("blood_mult", 1.0))  # Serrated / Slayer rounds
 	amount *= bonus
+	var scatter := float(hit.get("blood_scatter", 0.0)) * scatter_radius_factor
 	var origin := enemy.global_position
 	var drain := _nearest_drain(origin)
 
@@ -78,18 +92,30 @@ func _on_enemy_killed(enemy: Enemy, zone: Enemy.Zone, hit: Dictionary) -> void:
 		GameState.add_blood(amount)
 		return
 
-	_spill(origin, amount, drain)
+	_spill(origin, amount, drain, bonus, scatter)
 
 
-## Sends a kill's blood as several drops toward the drain.
-func _spill(origin: Vector3, amount: float, drain: BloodDrain) -> void:
-	var per_drop := amount / float(drops_per_kill)
+## Sends a kill's blood as several drops toward the drain. A blood bonus means more
+## drops over a wider patch. `scatter` above 0 (metres) means an explosion: the drops
+## fly out from the body and land all around, then run to the drain.
+func _spill(origin: Vector3, amount: float, drain: BloodDrain, bonus: float = 1.0,
+		scatter: float = 0.0) -> void:
+	var count := clampi(roundi(float(drops_per_kill) * bonus), drops_per_kill,
+			maxi(max_drops_per_kill, drops_per_kill))
+	var per_drop := amount / float(count)  # the total blood stays the same
+	var spread := start_spread * clampf(sqrt(bonus), 1.0, 2.5)
 	var finish_base := drain.global_position + Vector3(0.0, 0.04, 0.0)
 
-	for i in drops_per_kill:
+	for i in count:
 		var start := origin + Vector3(
-				randf_range(-start_spread, start_spread), 0.05,
-				randf_range(-start_spread, start_spread))
+				randf_range(-spread, spread), 0.05,
+				randf_range(-spread, spread))
+		var burst_from := origin + Vector3(0.0, 0.9, 0.0)  # the torso
+		if scatter > 0.0:
+			# Uniformly over a disc around the body, but not right on top of it.
+			var angle := randf() * TAU
+			var distance := scatter * sqrt(randf_range(0.04, 1.0))
+			start = origin + Vector3(cos(angle) * distance, 0.05, sin(angle) * distance)
 		var finish := finish_base + Vector3(randf_range(-0.08, 0.08), 0.0, randf_range(-0.08, 0.08))
 
 		var drop := MeshInstance3D.new()
@@ -97,16 +123,30 @@ func _spill(origin: Vector3, amount: float, drain: BloodDrain) -> void:
 		drop.material_override = _drop_material
 		drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(drop)
-		drop.global_position = start
+		drop.global_position = burst_from if scatter > 0.0 else start
 
 		var duration := maxf(start.distance_to(finish) / drop_speed, 0.15) * randf_range(0.85, 1.15)
 		var phase := randf() * TAU
 
 		var tween := drop.create_tween()
-		tween.tween_interval(randf_range(0.0, 0.5))  # the drops don't all leave at once
+		if scatter > 0.0:
+			# Fly out from the body in an arc and land at `start`, then wait a moment.
+			var flight := scatter_flight_time * randf_range(0.8, 1.2)
+			tween.tween_method(_fly_drop.bind(drop, burst_from, start, randf_range(0.3, 1.1)),
+					0.0, 1.0, flight)
+			tween.tween_interval(randf_range(0.1, 0.7))
+		else:
+			tween.tween_interval(randf_range(0.0, 0.5))  # the drops don't all leave at once
 		tween.tween_method(_move_drop.bind(drop, start, finish, phase), 0.0, 1.0, duration) \
 				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tween.tween_callback(_on_drop_arrived.bind(drop, drain, per_drop))
+
+
+## Throws a drop from the body to where it lands, in an arc. `t` goes from 0 to 1.
+func _fly_drop(t: float, drop: Node3D, from: Vector3, to: Vector3, arc_height: float) -> void:
+	var position := from.lerp(to, t)
+	position.y += sin(t * PI) * arc_height
+	drop.global_position = position
 
 
 ## Slides a drop along the floor with a little side-to-side wobble.

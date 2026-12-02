@@ -5,6 +5,7 @@
 [ext_resource type="Script" uid="uid://csgeeox8gweau" path="res://Scripts/Game/hallway.gd" id="1_mwmob"]
 [ext_resource type="Script" uid="uid://dryi11y0w0egt" path="res://Scripts/Game/blinds.gd" id="1_v608p"]
 [ext_resource type="Script" uid="uid://xp6u2fypwcfj" path="res://Scripts/Player/interactable.gd" id="2_dtjkg"]
+[ext_resource type="Shader" uid="uid://c2125fxypfhvd" path="res://Shaders/psx_object.gdshader" id="2_xgl4d"]
 [ext_resource type="PackedScene" uid="uid://b1q8422nrigbv" path="res://Scenes/turret.tscn" id="3_eglq2"]
 [ext_resource type="Script" uid="uid://cdnucrttrko1c" path="res://Scripts/Game/blood_drain.gd" id="3_p51s7"]
 [ext_resource type="Script" uid="uid://dea6xbyxlkfrr" path="res://Scripts/Slots/slot_debug.gd" id="4_2yvf5"]
@@ -25,12 +26,26 @@
 [ext_resource type="Script" uid="uid://6k7ejgpfvobq" path="res://Scripts/Game/run_flow.gd" id="23_y42of"]
 [ext_resource type="Script" uid="uid://d3lerio2rovv7" path="res://Scripts/Game/start_lever.gd" id="24_0j4h4"]
 [ext_resource type="Script" uid="uid://cm4uaqak20wbc" path="res://Scripts/Shop/vending_machine.gd" id="25_v608p"]
+[ext_resource type="PackedScene" uid="uid://osa7hwv0ol5g" path="res://Scenes/psx_graphics.tscn" id="26_0212m"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_ei6qo"]
 size = Vector3(4, 2, 0.14)
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_xgl4d"]
+render_priority = 0
+shader = ExtResource("2_xgl4d")
+shader_parameter/tint = Color(1, 1, 1, 1)
+shader_parameter/uv_scale = Vector2(1, 1)
+shader_parameter/snap_resolution = Vector2(480, 270)
+shader_parameter/vertex_snap_enabled = true
+shader_parameter/affine_amount = 1.0
+
 [sub_resource type="BoxMesh" id="BoxMesh_8d3b4"]
 size = Vector3(3, 2.2, 0.15)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ei6qo"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_io6cc"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_gx4hu"]
 
@@ -62,6 +77,14 @@ size = Vector3(1, 1.1748047, 1)
 [sub_resource type="BoxMesh" id="BoxMesh_hv7to"]
 size = Vector3(1, 1.9, 0.6)
 
+[sub_resource type="Environment" id="Environment_gx4hu"]
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.18765932, 0.20299572, 0.22600076, 1)
+fog_density = 1.0
+fog_depth_begin = 1.0
+fog_depth_end = 23.0
+
 [node name="TestLevel" type="Node3D" unique_id=1062242396]
 
 [node name="Blinds" type="Node3D" parent="." unique_id=733175367 node_paths=PackedStringArray("shutter")]
@@ -74,6 +97,7 @@ metadata/_custom_type_script = "uid://dryi11y0w0egt"
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Blinds/Shutter" unique_id=444213696]
 mesh = SubResource("BoxMesh_ei6qo")
+surface_material_override/0 = SubResource("ShaderMaterial_xgl4d")
 
 [node name="Hallway" type="Node3D" parent="." unique_id=1280163323 node_paths=PackedStringArray("door")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.054421)
@@ -88,6 +112,7 @@ script = ExtResource("1_1rqgg")
 [node name="DoorMesh" type="MeshInstance3D" parent="Hallway/BunkerDoor" unique_id=503130386]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
 mesh = SubResource("BoxMesh_8d3b4")
+surface_material_override/0 = SubResource("ShaderMaterial_xgl4d")
 
 [node name="BloodDrain" type="Node3D" parent="Hallway" unique_id=4248301]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.09, -7.698)
@@ -100,6 +125,24 @@ script = ExtResource("3_p51s7")
 [node name="BloodDrain3" type="Node3D" parent="Hallway" unique_id=1407308452]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.09, -15.977)
 script = ExtResource("3_p51s7")
+
+[node name="Walls" type="StaticBody3D" parent="Hallway" unique_id=1482875436]
+transform = Transform3D(1, 0, 0, 0, 3.6954463, 0, 0, 0, 18.324364, -5, 0.756, -8.918819)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hallway/Walls" unique_id=419514597]
+shape = SubResource("BoxShape3D_ei6qo")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Hallway/Walls" unique_id=1052738533]
+mesh = SubResource("BoxMesh_io6cc")
+
+[node name="Walls2" type="StaticBody3D" parent="Hallway" unique_id=2027924203]
+transform = Transform3D(1, 0, 0, 0, 3.6954463, 0, 0, 0, 18.324364, 5, 0.756, -8.918819)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hallway/Walls2" unique_id=461865639]
+shape = SubResource("BoxShape3D_ei6qo")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Hallway/Walls2" unique_id=1084093522]
+mesh = SubResource("BoxMesh_io6cc")
 
 [node name="BunkerFloor" type="CSGBox3D" parent="." unique_id=310896779]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.0206766, 0)
@@ -117,6 +160,7 @@ view_point = NodePath("Viewpoint")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="TestCube" unique_id=1526708146]
 mesh = SubResource("BoxMesh_gx4hu")
+surface_material_override/0 = SubResource("ShaderMaterial_xgl4d")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="TestCube" unique_id=1907356338]
 shape = SubResource("BoxShape3D_8d3b4")
@@ -149,6 +193,7 @@ shape = SubResource("BoxShape3D_gx4hu")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="BloodDonationMachine/CollisionShape3D" unique_id=975414152]
 mesh = SubResource("BoxMesh_pxosb")
+surface_material_override/0 = SubResource("ShaderMaterial_xgl4d")
 
 [node name="StartLever" type="StaticBody3D" parent="." unique_id=2068760203 node_paths=PackedStringArray("handle")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4998105, 6.1911693, -1.8244033)
@@ -221,9 +266,15 @@ shape = SubResource("BoxShape3D_pxosb")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="VendingMachine" unique_id=1297157153]
 mesh = SubResource("BoxMesh_hv7to")
+surface_material_override/0 = SubResource("ShaderMaterial_xgl4d")
 
 [node name="ViewPoint" type="Marker3D" parent="VendingMachine" unique_id=1288167986]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 1)
 
 [node name="ExitPoint" type="Marker3D" parent="VendingMachine" unique_id=1266242499]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1)
+
+[node name="CanvasLayer" parent="." unique_id=427989330 instance=ExtResource("26_0212m")]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=138558299]
+environment = SubResource("Environment_gx4hu")

@@ -16,7 +16,10 @@ extends RoundsTrinket
 @export_range(0.0, 1.0, 0.01, "or_greater") var arc_delay: float = 0.06
 
 
-func _init() -> void:
+## The placeholder numbers of this trinket. NOT run when the game loads a saved
+## trinket (a saved file must keep exactly what you set, even when it equals a
+## default): only used when a trinket is made in code with no catalog file.
+func use_placeholder_values() -> void:
 	display_name = "Tesla Rounds"
 	bullet_counts = PackedInt32Array([5, 10, 15])
 	max_charges = 3  # PLACEHOLDER: not decided yet
