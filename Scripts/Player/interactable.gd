@@ -31,41 +31,83 @@ signal used(player: Node)
 @export var quick_use: bool = false
 
 @export_group("Highlight")
+## The outline drawn around the object while the player looks at it.
 @export var highlight_color: Color = Color(1.0, 0.85, 0.3)
-## Constant glow over the whole surface.
-@export_range(0.0, 1.0) var base_glow: float = 0.25
-## Extra glow on surfaces that face away from the camera (the edges).
-@export_range(0.0, 2.0) var rim_strength: float = 1.0
+## Outline thickness as a share of the screen height. With the retro filter, keep it at
+## least one big pixel: 1 divided by the filter's virtual height (1 / 270 = 0.0037).
+## The default is about two big pixels.
+@export_range(0.001, 0.03, 0.0005) var outline_thickness: float = 0.008
 
 var is_interacting: bool = false
 
-var _highlight_material: ShaderMaterial
+var _outline_material: ShaderMaterial
+## Smoothed copies of meshes, shared by every object that uses the same mesh.
+var _smoothed_meshes: Dictionary = {}
 
-const _HIGHLIGHT_SHADER := """
+const _OUTLINE_GROUP := "highlight_outline"
+const _OUTLINE_META := "highlight_outline_node"
+
+# The "inverted hull" outline: the mesh is drawn again, only its back faces, pushed
+# outwards on the screen by a fixed number of pixels. Only the rim peeks out from behind
+# the object, so it is an outline of its shape and not a glow over all of it.
+const _OUTLINE_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_back;
+render_mode unshaded, cull_front, depth_draw_opaque, fog_disabled;
 
-uniform vec4 glow_color : source_color = vec4(1.0, 0.85, 0.3, 1.0);
-uniform float base_glow = 0.25;
-uniform float rim_strength = 1.0;
+uniform vec4 outline_color : source_color = vec4(1.0, 0.85, 0.3, 1.0);
+// Share of the screen height.
+uniform float thickness = 0.008;
+
+void vertex() {
+	vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec3 view_normal = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec2 direction = view_normal.xy;
+	if (length(direction) > 0.0001) {
+		direction = normalize(direction);
+	}
+	vec2 offset = direction * vec2(2.0 * thickness * VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, 2.0 * thickness);
+	clip.xy += offset * clip.w;
+	POSITION = clip;
+}
 
 void fragment() {
-	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);
-	ALBEDO = glow_color.rgb * (base_glow + rim * rim_strength);
+	ALBEDO = outline_color.rgb;
 }
 """
 
 
-## Called by the player. Turns the glow on or off for every mesh under this node.
+## Called by the player. Turns the outline on or off for every mesh under this node.
 func set_highlighted(on: bool) -> void:
-	if on and _highlight_material == null:
-		_highlight_material = _build_highlight_material()
+	if on:
+		if _outline_material == null:
+			_outline_material = ShaderMaterial.new()
+			var shader := Shader.new()
+			shader.code = _OUTLINE_SHADER
+			_outline_material.shader = shader
+		_outline_material.set_shader_parameter("outline_color", highlight_color)
+		_outline_material.set_shader_parameter("thickness", outline_thickness)
 
-	var overlay: Material = _highlight_material if on else null
 	for node in find_children("*", "MeshInstance3D", true, false):
-		if node.is_in_group("no_highlight"):
-			continue  # screens mounted on the object shouldn't glow
-		(node as MeshInstance3D).material_overlay = overlay
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.is_in_group("no_highlight") or mesh_instance.is_in_group(_OUTLINE_GROUP):
+			continue  # screens mounted on the object shouldn't be outlined; nor the outlines
+
+		var outline: MeshInstance3D = null
+		if mesh_instance.has_meta(_OUTLINE_META):
+			outline = mesh_instance.get_meta(_OUTLINE_META) as MeshInstance3D
+		if not on:
+			if outline != null:
+				outline.visible = false
+			continue
+
+		# Hidden helper meshes (laser, muzzle flash) and world-space ones get no outline.
+		if mesh_instance.mesh == null or mesh_instance.top_level or not mesh_instance.is_visible_in_tree():
+			continue
+		if outline == null:
+			outline = _make_outline(mesh_instance)
+			if outline == null:
+				continue
+		outline.visible = true
 
 
 ## Called by the player once the camera has arrived at the view point.
@@ -101,13 +143,67 @@ func _on_used(_player: Node) -> void:
 	print("Used ", name)
 
 
-func _build_highlight_material() -> ShaderMaterial:
-	var shader := Shader.new()
-	shader.code = _HIGHLIGHT_SHADER
+# --- Outline -----------------------------------------------------------------
 
-	var material := ShaderMaterial.new()
-	material.shader = shader
-	material.set_shader_parameter("glow_color", highlight_color)
-	material.set_shader_parameter("base_glow", base_glow)
-	material.set_shader_parameter("rim_strength", rim_strength)
-	return material
+## Adds the outline copy of a mesh as its child, and remembers it.
+func _make_outline(mesh_instance: MeshInstance3D) -> MeshInstance3D:
+	var smoothed := _get_smoothed(mesh_instance.mesh)
+	if smoothed == null:
+		return null
+
+	var outline := MeshInstance3D.new()
+	outline.mesh = smoothed
+	outline.material_override = _outline_material
+	outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	outline.visible = false
+	outline.add_to_group(_OUTLINE_GROUP)
+	mesh_instance.add_child(outline)
+	mesh_instance.set_meta(_OUTLINE_META, outline)
+	return outline
+
+
+func _get_smoothed(source: Mesh) -> ArrayMesh:
+	if not _smoothed_meshes.has(source):
+		_smoothed_meshes[source] = _smooth_copy(source)
+	return _smoothed_meshes[source] as ArrayMesh
+
+
+## A copy of the mesh whose normals are averaged where vertices share a position. A box has
+## separate normals on each face, which would tear its outline apart at the corners;
+## averaged, the whole outline moves outwards together.
+func _smooth_copy(source: Mesh) -> ArrayMesh:
+	var result := ArrayMesh.new()
+
+	for surface in source.get_surface_count():
+		# Only ArrayMesh can tell its primitive type; the built-in shapes (box, capsule...) are all triangles.
+		if source is ArrayMesh:
+			var array_mesh := source as ArrayMesh
+			if array_mesh.surface_get_primitive_type(surface) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+		var arrays := source.surface_get_arrays(surface)
+		var vertices_data: Variant = arrays[Mesh.ARRAY_VERTEX]
+		var normals_data: Variant = arrays[Mesh.ARRAY_NORMAL]
+		if not (vertices_data is PackedVector3Array and normals_data is PackedVector3Array):
+			continue
+		var vertices: PackedVector3Array = vertices_data
+		var normals: PackedVector3Array = normals_data
+		if normals.size() != vertices.size():
+			continue
+
+		var sums: Dictionary = {}
+		for i in vertices.size():
+			var key := Vector3i((vertices[i] * 1000.0).round())
+			sums[key] = (sums.get(key, Vector3.ZERO) as Vector3) + normals[i]
+
+		var smooth := PackedVector3Array()
+		smooth.resize(vertices.size())
+		for i in vertices.size():
+			var key := Vector3i((vertices[i] * 1000.0).round())
+			var total: Vector3 = sums[key]
+			smooth[i] = total.normalized() if total.length_squared() > 0.0001 else normals[i]
+
+		arrays[Mesh.ARRAY_NORMAL] = smooth
+		arrays[Mesh.ARRAY_TANGENT] = null  # no longer matches the normals; the outline doesn't need it
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	return result if result.get_surface_count() > 0 else null

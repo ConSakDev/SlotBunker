@@ -253,7 +253,7 @@ light_color = Color(1, 1, 0.50980395, 1)
 light_energy = 10.0
 area_range = 20.0
 
-[node name="VendingMachine" type="StaticBody3D" parent="." unique_id=100134397 node_paths=PackedStringArray("view_point", "exit_point")]
+[node name="VendingMachine" type="StaticBody3D" parent="." unique_id=100134397 node_paths=PackedStringArray("view_point", "exit_point") groups=["readable"]]
 transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 1.1350684, 6.2664638, 1.6411829)
 script = ExtResource("25_v608p")
 screen_offset = Vector3(0, 0.6, 0.31)
@@ -272,7 +272,7 @@ surface_material_override/0 = SubResource("ShaderMaterial_xgl4d")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 1)
 
 [node name="ExitPoint" type="Marker3D" parent="VendingMachine" unique_id=1266242499]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.11424208, 1.1822164)
 
 [node name="CanvasLayer" parent="." unique_id=427989330 instance=ExtResource("26_0212m")]
 
