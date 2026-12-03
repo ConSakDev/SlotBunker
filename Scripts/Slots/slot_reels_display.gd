@@ -3,6 +3,10 @@ extends Control
 ## Everything the player sees and hears when the slot machine spins: the reels
 ## on its screen, a hint with the spin cost, win flashes and sounds.
 ##
+## Each reel is a column of symbols that scrolls downwards while it spins, then
+## slows down and settles on its result, left to right. The old symbols slide out
+## at the bottom and new ones drop in from the top.
+##
 ## The SlotMachine creates this itself, inside a SubViewport, and shows that
 ## viewport's image on its screen quad (see slot_machine.gd). It only listens to
 ## the machine's signals, so real art can replace it later without touching the
@@ -10,17 +14,23 @@ extends Control
 ## turret's ammo counter does that.
 
 const BACKGROUND_COLOR := Color(0.05, 0.07, 0.15)
+const REEL_BACK_COLOR := Color(0.02, 0.03, 0.08)
 const IDLE_COLOR := Color(0.35, 0.35, 0.4)
 const WIN_FLASH_COLOR := Color(0.1, 0.45, 0.2)
 const JACKPOT_FLASH_COLOR := Color(0.9, 0.7, 0.1)
 const REJECT_FLASH_COLOR := Color(0.55, 0.1, 0.1)
 const HINT_COLOR := Color(0.6, 0.65, 0.75)
 
+## Pixels of space between two symbols in a column.
+const SYMBOL_GAP := 6.0
+
 ## Set by the SlotMachine that creates this.
 @export var machine: SlotMachine
 @export var reel_font_size: int = 36
-## Seconds between symbol changes while a reel is spinning.
-@export var flicker_interval: float = 0.07
+## How many symbols pass by each second while a reel spins at full speed.
+@export var spin_speed: float = 12.0
+## Seconds a reel takes to slow down and land on its result.
+@export var settle_time: float = 0.5
 ## How much earlier each reel stops than the one to its right.
 @export var stop_stagger: float = 0.35
 
@@ -34,18 +44,34 @@ const HINT_COLOR := Color(0.6, 0.65, 0.75)
 ## Plays when the player can't afford a spin.
 @export var reject_sound: AudioStream
 
+
+## One column of the machine.
+class Reel extends RefCounted:
+	const IDLE := 0      # nothing has been rolled yet: shows "?"
+	const SPINNING := 1  # scrolling at full speed
+	const SETTLING := 2  # slowing down onto its result
+	const STOPPED := 3   # landed
+
+	var window: Control          # clips the symbols
+	var cells: Array[ColorRect] = []   # two symbols are visible at most: one leaving, one arriving
+	var labels: Array[Label] = []
+	## Symbol number -> symbol. Number n sits in the middle of the window when pos == n,
+	## and a higher number is further up, so the column moves down as pos grows.
+	var symbols: Dictionary = {}
+	var pos: float = 0.0
+	var state: int = IDLE
+	var stop_time: float = 0.0
+	var tween: Tween
+
+
 var _background: ColorRect
-var _reel_rects: Array[ColorRect] = []
-var _reel_labels: Array[Label] = []
+var _reels: Array[Reel] = []
 var _hint_label: Label
 var _result_label: Label
 
 var _spinning: bool = false
 var _elapsed: float = 0.0
-var _flicker_clock: float = 0.0
 var _final_symbols: Array[SlotSymbol] = []
-var _stop_times: Array[float] = []
-var _stopped: Array[bool] = []
 
 var _flash_tween: Tween
 
@@ -72,21 +98,53 @@ func _process(delta: float) -> void:
 
 func _update_reels(delta: float) -> void:
 	_elapsed += delta
-	_flicker_clock += delta
-	var flicker := _flicker_clock >= flicker_interval
-	if flicker:
-		_flicker_clock = 0.0
-
-	for i in _reel_rects.size():
-		if _stopped[i]:
+	for i in _reels.size():
+		var reel := _reels[i]
+		if reel.state != Reel.SPINNING:
 			continue
-		if _elapsed >= _stop_times[i]:
-			_stopped[i] = true
-			_show_symbol(i, _final_symbols[i])  # this reel lands
-			_pop_reel(i)
-			_play_sound(reel_stop_sound)
-		elif flicker:
-			_show_symbol(i, _random_symbol())
+		if _elapsed >= reel.stop_time - _settle_length(reel):
+			_begin_settle(i)
+		else:
+			reel.pos += spin_speed * delta
+			_layout(reel)
+
+
+## How long this reel's slowdown lasts (shorter if the whole spin is very short).
+func _settle_length(reel: Reel) -> float:
+	return minf(settle_time, reel.stop_time)
+
+
+## The reel starts slowing down and heads for a spot a few symbols further on, where
+## its result has been placed.
+func _begin_settle(index: int) -> void:
+	var reel := _reels[index]
+	reel.state = Reel.SETTLING
+
+	var duration := maxf(reel.stop_time - _elapsed, 0.05)
+	# An ease-out starts at twice the average speed, so this distance starts it at spin_speed.
+	var distance := maxf(spin_speed * duration * 0.5, 1.0)
+	var target := ceili(reel.pos + distance)
+	reel.symbols[target] = _final_symbols[index]
+
+	reel.tween = create_tween()
+	reel.tween.tween_method(_set_reel_position.bind(index), reel.pos, float(target), duration) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	reel.tween.tween_callback(_on_reel_landed.bind(index))
+
+
+func _set_reel_position(value: float, index: int) -> void:
+	var reel := _reels[index]
+	reel.pos = value
+	_layout(reel)
+
+
+func _on_reel_landed(index: int) -> void:
+	var reel := _reels[index]
+	reel.state = Reel.STOPPED
+	reel.pos = roundf(reel.pos)
+	_layout(reel)
+	_pop_reel(index)
+	_play_sound(reel_stop_sound)
 
 
 # --- Machine events --------------------------------------------------------
@@ -94,16 +152,21 @@ func _update_reels(delta: float) -> void:
 func _on_spin_started(result: SlotLogic.SpinResult) -> void:
 	_final_symbols = result.symbols
 	_elapsed = 0.0
-	_flicker_clock = flicker_interval  # change symbols right away
-	_stop_times.clear()
-	_stopped.clear()
 
 	# The last reel stops exactly when the spin ends; the others stop a bit earlier.
-	var count := _reel_rects.size()
+	var count := _reels.size()
 	for i in count:
+		var reel := _reels[i]
+		if reel.tween != null and reel.tween.is_valid():
+			reel.tween.kill()
+
+		if reel.state == Reel.IDLE:
+			reel.pos = 0.0
+			reel.symbols = {0: _random_symbol()}
+		reel.state = Reel.SPINNING
+
 		var reels_after := count - 1 - i
-		_stop_times.append(maxf(machine.spin_duration - reels_after * stop_stagger, 0.0))
-		_stopped.append(false)
+		reel.stop_time = maxf(machine.spin_duration - reels_after * stop_stagger, 0.0)
 
 	_result_label.text = ""
 	_spinning = true
@@ -112,8 +175,15 @@ func _on_spin_started(result: SlotLogic.SpinResult) -> void:
 
 func _on_spin_finished(result: SlotLogic.SpinResult) -> void:
 	_spinning = false
-	for i in _reel_rects.size():
-		_show_symbol(i, result.symbols[i])  # make sure every reel shows its real result
+	for i in _reels.size():
+		# Make sure every reel shows its real result, even if it hasn't quite finished.
+		var reel := _reels[i]
+		if reel.tween != null and reel.tween.is_valid():
+			reel.tween.kill()
+		reel.state = Reel.STOPPED
+		reel.pos = roundf(reel.pos)
+		reel.symbols[roundi(reel.pos)] = result.symbols[i]
+		_layout(reel)
 
 	var text := "+%d bullets     +%d coins" % [result.ammo, result.coins]
 	if result.is_jackpot:
@@ -143,29 +213,72 @@ func _clear_result(message: String) -> void:
 
 # --- Showing things --------------------------------------------------------
 
-func _show_symbol(index: int, symbol: SlotSymbol) -> void:
-	_reel_rects[index].color = symbol.color
-	_reel_labels[index].text = symbol.display_name
+## Puts the reel's symbols where they belong for its current position.
+func _layout(reel: Reel) -> void:
+	var window_size := reel.window.size
+
+	if reel.state == Reel.IDLE:
+		_set_cell(reel, 0, IDLE_COLOR, "?", 0.0, window_size)
+		reel.cells[1].visible = false
+		return
+
+	var base := floori(reel.pos)
+	for k in 2:
+		var number := base + k
+		var symbol := _symbol_at(reel, number)
+		_set_cell(reel, k, symbol.color, symbol.display_name,
+				(reel.pos - number) * window_size.y, window_size)
+
+	# Symbols that have scrolled far out of sight are forgotten.
+	for key in reel.symbols.keys():
+		if (key as int) < base - 2:
+			reel.symbols.erase(key)
+
+
+func _set_cell(reel: Reel, k: int, color: Color, text: String, y: float, window_size: Vector2) -> void:
+	var cell := reel.cells[k]
+	cell.visible = true
+	cell.color = color
+	cell.size = Vector2(window_size.x, maxf(window_size.y - SYMBOL_GAP, 1.0))
+	cell.position = Vector2(0.0, y + SYMBOL_GAP * 0.5)
+	reel.labels[k].text = text
+
+
+## The symbol at a spot in the column. Spots nobody has asked for yet are made up when
+## they first scroll into view.
+func _symbol_at(reel: Reel, number: int) -> SlotSymbol:
+	if not reel.symbols.has(number):
+		var neighbour: SlotSymbol = reel.symbols.get(number - 1)
+		reel.symbols[number] = _random_symbol(neighbour)
+	return reel.symbols[number] as SlotSymbol
 
 
 func _show_idle() -> void:
-	for i in _reel_rects.size():
-		_reel_rects[i].color = IDLE_COLOR
-		_reel_labels[i].text = "?"
+	for reel in _reels:
+		reel.state = Reel.IDLE
+		_layout(reel)
 	_result_label.text = ""
 
 
-func _random_symbol() -> SlotSymbol:
-	return machine.all_symbols().pick_random() as SlotSymbol  # includes the trinket icons
+## A random symbol (the trinket icons included), different from `avoid` when there is a choice.
+func _random_symbol(avoid: SlotSymbol = null) -> SlotSymbol:
+	var pool := machine.all_symbols()
+	var choice := pool.pick_random() as SlotSymbol
+	if avoid != null and pool.size() > 1:
+		for attempt in 5:
+			if choice != avoid:
+				break
+			choice = pool.pick_random() as SlotSymbol
+	return choice
 
 
 ## A reel swells a little and settles back when it lands.
 func _pop_reel(index: int) -> void:
-	var reel := _reel_rects[index]
-	reel.pivot_offset = reel.size / 2.0
-	reel.scale = Vector2(1.18, 1.18)
+	var window := _reels[index].window
+	window.pivot_offset = window.size / 2.0
+	window.scale = Vector2(1.08, 1.08)
 	create_tween() \
-			.tween_property(reel, "scale", Vector2.ONE, 0.2) \
+			.tween_property(window, "scale", Vector2.ONE, 0.2) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
@@ -222,22 +335,43 @@ func _build_ui() -> void:
 	column.add_child(reel_row)
 
 	for i in machine.reel_count:
-		var reel := ColorRect.new()
-		reel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		reel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		reel_row.add_child(reel)
+		_reels.append(_build_reel(reel_row))
+
+	_result_label = _make_label(24)
+	column.add_child(_result_label)
+
+
+## One column: a window that clips, a dark back, and two symbol cells that slide through it.
+func _build_reel(parent: Control) -> Reel:
+	var reel := Reel.new()
+
+	reel.window = Control.new()
+	reel.window.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reel.window.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	reel.window.clip_contents = true
+	parent.add_child(reel.window)
+
+	var back := ColorRect.new()
+	back.color = REEL_BACK_COLOR
+	reel.window.add_child(back)
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	for k in 2:
+		var cell := ColorRect.new()
+		reel.window.add_child(cell)
 
 		var label := _make_label(reel_font_size)
 		label.add_theme_color_override("font_color", Color.BLACK)
 		label.clip_text = true  # a long symbol name gets cut off instead of overlapping its neighbor
-		reel.add_child(label)
+		cell.add_child(label)
 		label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-		_reel_rects.append(reel)
-		_reel_labels.append(label)
+		reel.cells.append(cell)
+		reel.labels.append(label)
 
-	_result_label = _make_label(24)
-	column.add_child(_result_label)
+	# Place the symbols again whenever the window changes size (it only gets its size after layout).
+	reel.window.resized.connect(_layout.bind(reel))
+	return reel
 
 
 func _make_label(font_px: int) -> Label:

@@ -6,6 +6,11 @@ extends Interactable
 ## waves), and the player can pay to reroll it, each reroll costing more than the
 ## last until the next restock.
 ##
+## When the stock changes while the player is at the machine, the three columns of the
+## screen roll like slot reels: the cards scroll downwards, then the columns settle one
+## after the other (left to right) on the new stock. Nothing can be clicked until the
+## last column has landed.
+##
 ## Left click on the machine to walk up to it (the camera glides to the View Point),
 ## like the turret. While you are at it:
 ##   - the mouse moves a pointer over the screen
@@ -36,6 +41,12 @@ signal rerolled(cost: int)
 signal scrapped(trinket: TrinketInstance)
 ## A click was turned down, with the reason in words.
 signal refused(reason: String)
+## The columns started rolling.
+signal roll_started
+## One column has landed (0 = the left one).
+signal roll_column_landed(column: int)
+## All columns have landed and the new stock can be used.
+signal roll_finished
 
 const BACK_COLOR := Color(0.05, 0.07, 0.15)
 const TITLE_COLOR := Color(0.6, 0.65, 0.75)
@@ -57,6 +68,8 @@ const BUY_FLASH_COLOR := Color(0.1, 0.4, 0.2)
 const REFUSE_FLASH_COLOR := Color(0.45, 0.08, 0.08)
 
 const COLUMNS := 3
+## Space between two rows of the grid, in screen pixels (matches the grid's v_separation).
+const ROW_GAP := 8.0
 ## Seconds the player has to click a second time to confirm a scrap.
 const SCRAP_CONFIRM_SECONDS := 2.5
 
@@ -87,6 +100,16 @@ const SCRAP_CONFIRM_SECONDS := 2.5
 ## Turn on to close the machine while a stage is running (it works in Prep only).
 ## Off: it can be used at any time.
 @export var only_between_stages: bool = false
+
+@export_group("Roll animation")
+## Turn off to change the stock instantly, with no rolling.
+@export var roll_animation: bool = true
+## Seconds the left column rolls before it lands.
+@export_range(0.2, 5.0, 0.05) var roll_time: float = 0.9
+## How much longer each column to its right keeps rolling.
+@export_range(0.0, 2.0, 0.05) var roll_stagger: float = 0.35
+## How many cards pass by each second when a column starts rolling.
+@export_range(2.0, 30.0, 0.5) var roll_speed: float = 10.0
 
 @export_group("Screen")
 ## Size of the screen in the world, in metres. Keep it 3:2 like the image.
@@ -124,6 +147,7 @@ var _loadout: TrinketLoadout
 var _run_flow: RunFlow
 
 var _viewport: SubViewport
+var _screen_root: Control
 var _background: ColorRect
 var _coins_label: Label
 var _message_label: Label
@@ -141,6 +165,12 @@ var _scrap_pending: int = -1  # the turret slot waiting for a second click, or -
 var _scrap_token: int = 0
 var _message_id: int = 0
 var _flash_tween: Tween
+
+## True while the columns are rolling. Nothing can be bought, scrapped or rerolled then.
+var _rolling: bool = false
+var _roll_overlays: Array[Control] = []
+var _roll_tweens: Array[Tween] = []
+var _columns_landed: int = 0
 
 
 func _init() -> void:
@@ -210,6 +240,7 @@ func _on_interaction_started(_player: Node) -> void:
 
 ## Replaces the stock, and the next reroll costs the starting price again.
 func _restock(message: String = "") -> void:
+	var old_stock := _stock.duplicate()
 	_rerolls = 0
 	_scrap_pending = -1
 	_stock = _logic.roll_stock(_pool())
@@ -217,6 +248,7 @@ func _restock(message: String = "") -> void:
 	stock_changed.emit()
 	if message != "":
 		_say(message, OK_COLOR)
+	_play_roll(old_stock)
 	_refresh_all()
 
 
@@ -235,7 +267,7 @@ func _pool() -> Array[TrinketData]:
 # --- Clicks ----------------------------------------------------------------
 
 func _click() -> void:
-	if GameState.is_game_over:
+	if GameState.is_game_over or _rolling:
 		return
 	if _hovered_stock >= 0:
 		_buy(_hovered_stock)
@@ -282,7 +314,7 @@ func _buy(spot: int) -> void:
 
 
 func _reroll() -> void:
-	if GameState.is_game_over:
+	if GameState.is_game_over or _rolling:
 		return
 	if _is_closed():
 		_refuse("CLOSED WHILE WAVES RUN")
@@ -293,6 +325,7 @@ func _reroll() -> void:
 		_refuse("A REROLL NEEDS %d COIN%s" % [cost, "" if cost == 1 else "S"])
 		return
 
+	var old_stock := _stock.duplicate()
 	_rerolls += 1
 	_scrap_pending = -1
 	_stock = _logic.roll_stock(_pool())
@@ -301,6 +334,7 @@ func _reroll() -> void:
 	rerolled.emit(cost)
 	stock_changed.emit()
 	_say("REROLLED  -  %d COIN%s" % [cost, "" if cost == 1 else "S"], OK_COLOR)
+	_play_roll(old_stock)
 	_refresh_all()
 
 
@@ -366,6 +400,110 @@ func _on_coins_changed(_coins: int) -> void:
 	_refresh_all()
 
 
+# --- The roll animation ------------------------------------------------------
+
+## Rolls the three columns like slot reels, from the old stock to the new one. Only plays
+## while the player is at the machine; otherwise the new stock just appears.
+func _play_roll(old_stock: Array) -> void:
+	_finish_roll()
+	if not roll_animation or not is_interacting or _grid == null or _stock_cells.is_empty():
+		return
+
+	@warning_ignore("integer_division")
+	var rows := positions / COLUMNS
+	var pool := _pool()
+
+	_rolling = true
+	_columns_landed = 0
+	roll_started.emit()
+
+	for column in COLUMNS:
+		var first := (_stock_cells[column] as ShopCell).panel.get_global_rect()
+		var last := (_stock_cells[column + (rows - 1) * COLUMNS] as ShopCell).panel.get_global_rect()
+		var column_rect := first.merge(last)
+		var pitch := first.size.y + ROW_GAP if rows == 1 else (last.position.y - first.position.y) / float(rows - 1)
+
+		# The strip holds, from top to bottom: the new stock (where it ends up), a number of
+		# random cards that fly past, and the old stock (where it starts). It moves down.
+		var duration := roll_time + column * roll_stagger
+		var fillers := maxi(roundi(roll_speed * duration * 0.5), 3)
+		var total := rows * 2 + fillers
+
+		var overlay := Control.new()
+		overlay.clip_contents = true
+		overlay.position = column_rect.position
+		overlay.size = column_rect.size
+		_screen_root.add_child(overlay)
+		_roll_overlays.append(overlay)
+
+		# Opaque, so the real cells underneath don't show through the gaps.
+		var back := ColorRect.new()
+		back.color = BACK_COLOR
+		overlay.add_child(back)
+		back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+		var strip := Control.new()
+		overlay.add_child(strip)
+		for k in total:
+			var trinket: TrinketData = null
+			if k < rows:
+				trinket = _stock[column + k * COLUMNS]
+			elif k >= rows + fillers:
+				var old_spot := column + (k - rows - fillers) * COLUMNS
+				if old_spot < old_stock.size():
+					trinket = old_stock[old_spot]
+			else:
+				trinket = _random_filler(pool)
+
+			var card := _make_cell(22, 15, 18)
+			_show_trinket_in_cell(card, trinket, false)
+			card.panel.size = Vector2(column_rect.size.x, first.size.y)
+			card.panel.position = Vector2(0.0, k * pitch)
+			strip.add_child(card.panel)
+
+		strip.position.y = -(rows + fillers) * pitch
+
+		var tween := create_tween()
+		tween.tween_property(strip, "position:y", 0.0, duration) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_callback(_on_column_landed.bind(column))
+		_roll_tweens.append(tween)
+
+	# The pointer stays on top of the rolling columns.
+	_screen_root.move_child(_pointer_node, -1)
+
+
+func _on_column_landed(column: int) -> void:
+	_columns_landed += 1
+	roll_column_landed.emit(column)
+	if _columns_landed >= COLUMNS:
+		_finish_roll()
+		roll_finished.emit()
+
+
+## Removes the rolling columns, so the real cells (already showing the new stock) are visible.
+func _finish_roll() -> void:
+	for tween in _roll_tweens:
+		if tween.is_valid():
+			tween.kill()
+	_roll_tweens.clear()
+	for overlay in _roll_overlays:
+		overlay.queue_free()
+	_roll_overlays.clear()
+
+	if _rolling:
+		_rolling = false
+		_update_hover()
+		_refresh_all()
+
+
+## A random card to fly past while rolling: a trinket from the pool, or sometimes an empty one.
+func _random_filler(pool: Array[TrinketData]) -> TrinketData:
+	if pool.is_empty() or randf() < 0.25:
+		return null
+	return pool.pick_random() as TrinketData
+
+
 # --- The pointer -----------------------------------------------------------
 
 func _move_pointer(relative: Vector2) -> void:
@@ -409,11 +547,14 @@ func _refresh_all() -> void:
 
 
 func _refresh_stock_cell(spot: int) -> void:
-	var cell := _stock_cells[spot] as ShopCell
 	var trinket: TrinketData = null
 	if spot < _stock.size():
 		trinket = _stock[spot]
+	_show_trinket_in_cell(_stock_cells[spot] as ShopCell, trinket, spot == _hovered_stock)
 
+
+## Fills a box with a trinket for sale (or the empty look, for null).
+func _show_trinket_in_cell(cell: ShopCell, trinket: TrinketData, hovered: bool) -> void:
 	if trinket == null:
 		cell.name_label.text = "-"
 		cell.name_label.add_theme_color_override("font_color", DIM_COLOR)
@@ -422,7 +563,6 @@ func _refresh_stock_cell(spot: int) -> void:
 		_style_cell(cell, CELL_EMPTY_COLOR, BORDER_COLOR)
 		return
 
-	var hovered := spot == _hovered_stock
 	cell.name_label.text = trinket.display_name
 	cell.name_label.add_theme_color_override("font_color", NAME_COLOR)
 	cell.info_label.text = trinket.effect_text()
@@ -515,6 +655,7 @@ func _build_screen() -> void:
 	add_child(_viewport)
 
 	var root := Control.new()
+	_screen_root = root
 	_viewport.add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -549,7 +690,7 @@ func _build_screen() -> void:
 	_grid.columns = COLUMNS
 	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 8)
-	_grid.add_theme_constant_override("v_separation", 8)
+	_grid.add_theme_constant_override("v_separation", int(ROW_GAP))
 	column.add_child(_grid)
 	for i in positions:
 		var cell := _make_cell(22, 15, 18)
